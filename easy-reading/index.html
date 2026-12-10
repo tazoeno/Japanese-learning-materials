@@ -196,8 +196,8 @@ function words(){const fb=Object.entries(st.fb);app.innerHTML=`<div class="read"
   if(fb.length)$('#cf').onclick=e=>copy(e.target,fb.map(([k,f])=>['minato',st.uid,st.lv||'-',k,f.fun||'-',f.lv??'-',f.quit?'quit':'read'].join(',')).join('\n'));
   app.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>copy(b,ask(b.dataset.pr)));
   if(st.words.length){$('#cw').onclick=e=>copy(e.target,st.words.map(i=>D.D[i]).filter(Boolean).map(d=>d.join('\t')).join('\n'));$('#dw').onclick=()=>{st.words=[];save();words()}}}
-const CF=window.MINATO||{},live=!!(CF.url&&CF.key);
-const api=async(f,b)=>{const r=await fetch(CF.url.replace(/\/$/,'')+'/rest/v1/rpc/minato_'+f,{method:'POST',headers:{apikey:CF.key,'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw Error(r.status);return r.json()};
+const CF=window.MINATO||{},live=!!(CF.gas||(CF.url&&CF.key));
+const api=async(f,b)=>{let r;if(CF.gas){r=await fetch(CF.gas,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({f,...b})})}else r=await fetch(CF.url.replace(/\/$/,'')+'/rest/v1/rpc/minato_'+f,{method:'POST',headers:{apikey:CF.key,'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw Error(r.status);const j=await r.json();if(j&&j.error)throw Error(j.error);return j};
 const send=async(s,f,secs,old)=>{if(!live||!st.cls)return'';const ok=old||secs>=s.c*.075;
   try{const r=await api('read',{p_uid:st.cls.uid,p_story:id(s),p_chars:s.c,p_fun:f.fun||null,p_diff:f.lv??null,p_quit:!!f.quit,p_secs:old?null:secs,p_done:ok});
     return r!=='ok'?'Could not send to your class.':f.quit?'Rating sent.':ok?'Added to your class record.':'Rating sent. To count this story in your total, finish reading and tap again.'}catch(e){return'Could not send to your class. Please tap again later.'}};

@@ -30,13 +30,17 @@ def sid(s):
 
 def config():
     t = open(os.path.join(ROOT, 'config.js'), encoding='utf-8').read()
+    g = re.search(r"gas:\s*'([^']*)'", t)
     u = re.search(r"url:\s*'([^']*)'", t)
     k = re.search(r"key:\s*'([^']*)'", t)
-    return (u.group(1) if u else ''), (k.group(1) if k else '')
+    return (g.group(1) if g else ''), (u.group(1) if u else ''), (k.group(1) if k else '')
 
 
 def stats():
-    url, key = config()
+    gas, url, key = config()
+    if gas:  # Google スプレッドシート＋GAS（GET は読むだけ）
+        with urllib.request.urlopen(gas + ('&' if '?' in gas else '?') + 'f=stats', timeout=60) as r:
+            return {x['story']: x for x in json.load(r)}
     if not url or not key:
         return None
     req = urllib.request.Request(url.rstrip('/') + '/rest/v1/rpc/minato_stats', data=b'{}', method='POST',
@@ -88,10 +92,10 @@ def main():
     try:
         st = stats()
     except Exception as e:
-        print(json.dumps({'rotated': False, 'need_new': False, 'reason': f'Supabase に届かない: {e}'}, ensure_ascii=False))
+        print(json.dumps({'rotated': False, 'need_new': False, 'reason': f'評価のデータ（GAS）に届かない: {e}'}, ensure_ascii=False))
         return
     if st is None and not force:
-        print(json.dumps({'rotated': False, 'need_new': False, 'reason': 'config.js に Supabase がまだ入っていない（評価が集まらないので入れかえない）'}, ensure_ascii=False))
+        print(json.dumps({'rotated': False, 'need_new': False, 'reason': 'config.js に GAS（または Supabase）がまだ入っていない（評価が集まらないので入れかえない）'}, ensure_ascii=False))
         return
     st = st or {}
     since = min(datetime.date.fromisoformat(s['since']) for s in batch)

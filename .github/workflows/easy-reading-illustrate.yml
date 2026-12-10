@@ -5,7 +5,7 @@ name: easy-reading illustrate
 on:
   push:
     branches: [main]
-    paths: ['easy-reading/data.json', 'easy-reading/tools/scenes.json']
+    paths: ['easy-reading/data.json', 'easy-reading/tools/scenes.json', 'easy-reading/tools/illustrate.py']
   workflow_dispatch:
     inputs:
       redo:

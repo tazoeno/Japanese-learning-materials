@@ -1,0 +1,30 @@
+id: 26w50-01
+title: ミミは ねます
+icon: 🐨
+genre: 動物
+theme: コアラは 一日 18〜22時間 ねる（本当の話。名前の ある コアラで 書く）
+names: ミミ
+gloss: コアラ = koala
+gloss: ユーカリ = eucalyptus (a tree; koalas eat its leaves)
+src: Koalas 101 (National Geographic) | https://www.nationalgeographic.com/animals/mammals/facts/koala
+src: Facts about koalas (Tourism Australia) | https://www.australia.com/en-sg/things-to-do/wildlife/facts-about-koalas.html
+topic: コアラ
+---
+わたしは よる 11時に ねます。あさ 6時に おきます。7じかん ねます。あなたは なんじかん ねますか。
+
+ミミは オーストラリアに すんでいます。ミミは コアラです。コアラは まいにち 18じかんから 22じかん ねます。ミミは 20じかん ねます。
+
+ミミは 4じかん おきます。なにを しますか。ごはんを 食べます。ミミの ごはんは いつも ユーカリです。ユーカリは あまり おいしくないです。でも、ミミは だいすきです。
+
+ミミは テレビを 見ません。しごとも しません。テニスも しません。ねます。食べます。ねます。
+
+いいですね。わたしも コアラが いいです。でも、わたしは コアラじゃないです。あしたも 6時に おきます。
+---
+Q: ミミは まいにち なんじかん ねますか。
+- 20じかん
+- 7じかん
+- 4じかん
+Q: ミミの ごはんは なんですか。
+- ユーカリ
+- やさい
+- 魚

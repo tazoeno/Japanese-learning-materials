@@ -49,6 +49,12 @@ footer{color:var(--sub);font-size:14px;padding-block:28px 40px}footer a{color:va
 <main class="w" id="app"><p id="load">Loading…</p></main>
 <footer class="w">読み物はAIが作成した試作版です。授業で使う前に教師の確認をおすすめします。語注と漢字情報は <a href="https://www.edrdg.org/">EDRDG</a> の JMdict / KANJIDIC2（CC BY-SA 4.0）をもとに編集しています。記録はこのブラウザーの中に保存されます。「みんなの広場」に入った場合だけ、クラスのデータベースにも送られます。</footer>
 <style>
+.rt{display:block;margin-top:6px;font:700 14px "BIZ UDPGothic",sans-serif;color:#fff}.rt small{font-weight:400}
+.nb{position:absolute;top:8px;right:8px;z-index:2;background:#fff;color:#b3402a;font:700 11px/1 "BIZ UDPGothic",sans-serif;font-style:normal;padding:4px 6px;border-radius:3px}
+.stars button{font-size:30px;line-height:1;padding:4px 8px;color:#c9c2b4;background:transparent;border-color:transparent}.stars button.on{color:#e3a008}.stars button:hover{color:#e3a008}
+.cm textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;margin:6px 0}
+.cmt{border-top:1px solid var(--line);padding:10px 0}.cmt p{margin:0 0 4px}.cmt .who{font-size:15px}
+.rx button{padding:3px 10px;font-size:15px;border-radius:99px}.rx button[aria-pressed=true]{background:#fdf0c6;border-color:#e3a008}.rx .del{margin-left:auto;font-size:13px}
 .read{max-width:720px;margin:auto;padding-block:24px}.read h2{font-size:32px}.tag{color:var(--sub);margin:0}
 .tools{margin:14px 0 6px}.tools button{padding:7px 14px}
 .txt{font-size:var(--fs,20px);line-height:2.35}.txt p{margin:0 0 .5em}
@@ -87,11 +93,18 @@ const PS=[['くたむ','はぬる','話場|はなしば','食新|しょくしん
 let D,st={done:{},words:[],lv:null,res:null,fs:20,furi:{},fb:{}};
 try{st={...st,...JSON.parse(localStorage.getItem('minato1')||'{}')}}catch(e){}
 st.fb=st.fb||{};if(!st.uid)st.uid=Math.random().toString(36).slice(2,8);
+if(!st.dev)st.dev=crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36);
+if(st.fbv!==2){for(const f of Object.values(st.fb))if(f.fun)f.fun={3:5,2:3,1:1}[f.fun]||f.fun;st.fbv=2}
+let SS={},SSt=0;try{SS=JSON.parse(localStorage.getItem('minato1s')||'{}')}catch(e){}
 const save=()=>{try{localStorage.setItem('minato1',JSON.stringify(st))}catch(e){}};
+const sc=k=>{const a=SS[k]||{},n=+a.n||0;return((+a.avg||0)*n+3*2)/(n+2)};
+const ranked=a=>a.slice().sort((x,y)=>sc(id(y))-sc(id(x))||(+(SS[id(y)]||{}).n||0)-(+(SS[id(x)]||{}).n||0));
+const shelves=()=>{const K=D.S.filter(s=>s.g==='k');return[ranked(K.filter(s=>s.st==='new')),ranked(K.filter(s=>s.st!=='new'))]};
+const stars=k=>{const a=SS[k]||{};return +a.n?`★ ${(+a.avg).toFixed(1)}<small> (${a.n})</small>`:'☆ —'};
 const rb=a=>a.map(x=>x[1]?`<ruby>${esc(x[0])}<rt>${esc(x[1])}</rt></ruby>`:esc(x[0])).join('');
 const tx=p=>p.map(t=>t[1]<0?rb(t[0]):`<span class="t${t[2]?' nw':''}" role="button" tabindex="0" data-d="${t[1]}">${rb(t[0])}</span>`).join('');
 const pic=(s,p)=>{const w=p.map(t=>t[0].map(x=>x[0]).join('')).join('');return((window.PICS||{})[id(s)]||[]).filter(a=>w.includes(a[0])).map(a=>`<svg class="pic" viewBox="0 0 360 200" role="img" aria-label="${esc(a[1])}">${a[2]}</svg>`).join('')};
-const GE={ユーモア:'Funny',こわい話:'Scary',物語:'Story',推理:'Mystery',異世界:'Fantasy',本当の話:'True facts',家族の話:'Family',文化:'Culture',なぞなぞ:'Riddle'},ge=x=>ONLY&&GE[x]||x;
+const GE={ニュース:'News',動物:'Animals',食べもの:'Food',スポーツ:'Sports',町の話:'Town life',ふしぎな話:'Strange',冒険:'Adventure',心あたたまる話:'Heartwarming',仕事の話:'Work',季節の話:'Seasons',SF:'Sci-fi',ユーモア:'Funny',こわい話:'Scary',物語:'Story',推理:'Mystery',異世界:'Fantasy',本当の話:'True facts',家族の話:'Family',文化:'Culture',なぞなぞ:'Riddle'},ge=x=>ONLY&&GE[x]||x;
 const id=s=>`${s.l}-${s.g}-${s.n}`.toLowerCase();
 const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
 const copy=(b,t)=>navigator.clipboard.writeText(t).then(()=>b.textContent=E('コピーしました','Copied')).catch(()=>b.textContent=E('コピーできませんでした','Could not copy'));
@@ -112,9 +125,10 @@ function guideL(){const i=D.D.findIndex(x=>x[0]==='食べます'),n=D.S.length,e
 function guide(){if(!ONLY)return guideL();const i=D.D.findIndex(x=>x[0]==='食べます'),n=D.S.length;
   app.innerHTML=`<div class="read gd" lang="en"><h2>Welcome! Here is how it works.</h2>
   <p>These stories are made from the words we have learned so far in our textbook, <i>Marugoto</i> (up to Lesson 12).</p>
-  <p>There are <b>${n} fun stories</b> here. Choose any story you like.</p>
+  <p>There are <b>${n} stories</b> here. Choose any story you like.</p>
   <div class="box"><h3>How to read</h3><ol><li><b>Tap a word</b> to see its meaning.</li><li><b>Tap a kanji</b> to see how to read it.</li><li>A few new words have a <span class="nw">red line</span>. Tap them too.</li><li>After reading, check your understanding with the <b>Quick quiz</b>.</li></ol>
   <p class="try">Try it. Tap this word: <span class="t" role="button" tabindex="0" data-d="${i}" lang="ja"><ruby>食<rt>た</rt></ruby>べます</span></p></div>
+  <div class="box"><h3>You choose the stories</h3><ol><li>After reading, give the story <b>1 to 5 stars ★</b>. The best-rated stories come to the top.</li><li><b>New stories come every Monday.</b> After one week, the 5 favorites move to the <b>Library</b>, and the other 5 leave.</li>${live?'<li>Write <b>comments</b> and react with 👍 😂 😮 ❤️. To write comments, join your class first.</li>':''}</ol></div>
   <h3>Why read a lot?</h3>
   <p>Research shows that extensive reading (多読, <i>tadoku</i>) helps you remember words. In extensive reading, you meet the same words many times, each time in a slightly different context. As you read, you <b>notice</b> words, <b>remember</b> them, and <b>guess</b> their meanings. This is how they stay in your memory.</p>
   <p>Research also suggests that it works best when you already know about <b>98%</b> of the words in a text. That is why these stories use the words from our textbook.</p>
@@ -122,6 +136,10 @@ function guide(){if(!ONLY)return guideL();const i=D.D.findIndex(x=>x[0]==='食�
   $('#gs').onclick=()=>{st.seen=1;save();go('home')}}
 function home(){
   if(!(ONLY?st.seen:st.seenL))return guide();
+  if(ONLY){loadStats();const[N,Lb]=shelves(),card=(s,i)=>{const k=id(s),P=(window.PICS||{})[k],a=SS[k]||{};
+    return `<button class="book k" data-go="${k}"><span><i>${esc(ge(s.s))}${st.done[k]?' ✓ Read':''}</i>${esc(s.t)}<b class="rt">${stars(k)}${+a.c?` · 💬 ${a.c}`:''}</b></span><svg viewBox="${P?'0 0 360 200':'0 0 200 100'}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${P?P[0][2]:s.ic?`<rect width="200" height="100" fill="hsl(${[...s.t].reduce((h,c)=>h+c.charCodeAt(0),0)%360} 45% 88%)"/><text x="100" y="70" text-anchor="middle" font-size="52">${s.ic}</text>`:ART.m}</svg>${s.st==='new'?'<em class="nb">NEW</em>':''}</button>`};
+    app.innerHTML=(N.length?`<section class="shelf"><h2>New this week<small>Read and give stars ★. The 5 best stories stay in the Library. New stories come every Monday.</small></h2><div class="books">${N.map(card).join('')}</div></section>`:'')+
+    `<section class="shelf"><h2>Library<small>Our class favorites. The best-rated stories come first.</small></h2><div class="books">${Lb.map(card).join('')}</div></section>`;return}
   const B=books(),lv=st.show||st.lv||'A1',ty=st.type||'';
   const chip=(a,v,t,cur)=>`<button data-${a}="${v}" aria-pressed="${v===cur}">${t}</button>`;
   const isK=ONLY||lv==='K',vis=B.filter(b=>isK?b.g==='k':(lv==='all'||b.l===lv&&b.g!=='k')&&(!ty||b.g===ty));
@@ -130,22 +148,25 @@ function home(){
   app.querySelector('.pick').onclick=e=>{const b=e.target.closest('button');if(!b)return;if('lv' in b.dataset)st.show=b.dataset.lv;else st.type=b.dataset.ty;save();home()};
 }
 function read(s){
-  const same=D.S.filter(x=>x.g===s.g).sort((a,b)=>L.indexOf(a.l)-L.indexOf(b.l)||a.n-b.n),k=same.indexOf(s),nx=same[k+1],pv=same[k-1],fk=s.g==='k'?'k':s.l,f=st.furi[fk]??(L.indexOf(s.l)<3);
+  const same=ONLY?[].concat(...shelves()):D.S.filter(x=>x.g===s.g).sort((a,b)=>L.indexOf(a.l)-L.indexOf(b.l)||a.n-b.n),k=same.indexOf(s),nx=same[k+1],pv=same[k-1],fk=s.g==='k'?'k':s.l,f=st.furi[fk]??(L.indexOf(s.l)<3);
   app.innerHTML=`<article class="read"><p class="tag">${ONLY?'':s.g==='k'?G.k+'　':`${s.l}　${G[s.g]}　`}${esc(ge(s.s))}${s.g==='m'?`　第${s.n}話`:''}　${s.c}${E('字',' characters')}</p><h2>${esc(s.t)}</h2>
   <div class="row tools"><button id="furi" aria-pressed="${f}">${E('ふりがな','Furigana')}</button><button id="sm" aria-label="文字を小さく">A−</button><button id="lg" aria-label="文字を大きく">A＋</button><span class="tag">${E('ことばを タップすると ヒントが 出ます','Tap a word to see its meaning.')}${s.g==='k'&&s.p.flat().some(t=>t[2])?E('。<span class="nw">赤い 線</span>は 新しい ことばです',' <span class="nw">Red lines</span> mark new words.'):''}</span></div>
   <div class="txt ${f?'':'nofuri'}${s.g==='k'?' k12':''}" style="--fs:${st.fs}px">${s.p.map(p=>`<p>${tx(p)}</p>${pic(s,p)}`).join('')}</div>
   ${s.src?`<details class="src"><summary>${E('しらべた 資料（先生向け）','Sources')}</summary><ul>${s.src.map(x=>`<li><a href="${esc(x[1])}">${esc(x[0])}</a></li>`).join('')}</ul></details>`:''}
-  <div class="box" lang="en"><h3>How was it?</h3><p class="ask">Did you enjoy this story?</p><div class="row" id="fun"><button data-v="3">Very much</button><button data-v="2">It was OK</button><button data-v="1">Not much</button></div><p class="ask">How difficult was it?</p><div class="row" id="feel"><button data-f="1">Easy</button><button data-f="0">Just right</button><button data-f="-1">Difficult</button></div><p class="ask">Did you stop before the end? (That is fine.)</p><div class="row"><button id="quit">I stopped partway</button></div><p id="adv" role="status"></p><p id="sent" class="tag" role="status"></p></div>
+  <div class="box" lang="en"><h3>How was it?</h3><p class="ask">How many stars?</p><div class="row stars" id="fun">${[1,2,3,4,5].map(v=>`<button data-v="${v}" aria-label="${v} star${v>1?'s':''}">★</button>`).join('')}</div><p class="tag" id="avg"></p><p class="ask">How difficult was it?</p><div class="row" id="feel"><button data-f="1">Easy</button><button data-f="0">Just right</button><button data-f="-1">Difficult</button></div><p class="ask">Did you stop before the end? (That is fine.)</p><div class="row"><button id="quit">I stopped partway</button></div><p id="adv" role="status"></p><p id="sent" class="tag" role="status"></p></div>
+  ${ONLY&&live?'<section class="box cm" lang="en"><h3>Comments</h3><div id="cml"><p class="tag">Loading…</p></div><div id="cmf"></div></section>':''}
   <details class="box"><summary><b>${E('チェック問題（したい人だけ）','Quick quiz (optional)')}</b></summary>${s.q.map((q,i)=>`<div class="q" data-q="${i}">${tx(q[0])}${q[1].map((o,j)=>[o,j]).sort((a,b)=>(a[1]*7+i*2+s.c)%3-(b[1]*7+i*2+s.c)%3).map(([o,j])=>`<button class="opt" data-a="${j}">${rb(o.flatMap(t=>t[0]))}</button>`).join('')}</div>`).join('')}</details>
   <div class="row" style="margin-top:22px;justify-content:space-between">${pv?`<button data-go="${id(pv)}">${E('前の話','Previous')}</button>`:'<span></span>'}${nx?`<button class="pri" data-go="${id(nx)}">${E('次の話','Next')}${nx.l!==s.l?`（${nx.l}）`:''}</button>`:'<button class="pri" data-go="home">'+E('本だなへ','All stories')+'</button>'}</div></article>`;
   const T=$('.txt');
   $('#furi').onclick=e=>{const v=T.classList.toggle('nofuri');st.furi[fk]=!v;e.target.setAttribute('aria-pressed',!v);save()};
   const z=d=>{st.fs=Math.min(30,Math.max(16,st.fs+d));T.style.setProperty('--fs',st.fs+'px');save()};
   $('#sm').onclick=()=>z(-2);$('#lg').onclick=()=>z(2);
-  const t0=Date.now(),F=()=>st.fb[id(s)]||{},paint=()=>{const f=F();for(const b of $('#fun').children)b.setAttribute('aria-pressed',+b.dataset.v===f.fun);for(const b of $('#feel').children)b.setAttribute('aria-pressed',+b.dataset.f===f.lv);$('#quit').setAttribute('aria-pressed',!!f.quit)};
+  const t0=Date.now(),F=()=>st.fb[id(s)]||{},paint=()=>{const f=F();for(const b of $('#fun').children){b.setAttribute('aria-pressed',+b.dataset.v===f.fun);b.classList.toggle('on',+b.dataset.v<=(f.fun||0))}const a=SS[id(s)]||{};$('#avg').textContent=+a.n?`Class rating: ★ ${(+a.avg).toFixed(1)} (${a.n} rating${a.n>1?'s':''})`:live?'No ratings yet. Be the first!':'';for(const b of $('#feel').children)b.setAttribute('aria-pressed',+b.dataset.f===f.lv);$('#quit').setAttribute('aria-pressed',!!f.quit)};
   const put=o=>{const f=st.fb[id(s)]={...F(),...o};if(f.quit)delete st.done[id(s)];else if(f.fun||f.lv!==undefined)st.done[id(s)]=1;save();stat();paint();send(s,f,Math.round((Date.now()-t0)/1000)).then(m=>{const e=$('#sent');if(e)e.textContent=m})};
   paint();
-  $('#fun').onclick=e=>{const v=e.target.dataset.v;if(v)put({fun:+v})};
+  $('#fun').onclick=e=>{const v=e.target.closest('button')?.dataset.v;if(!v)return;put({fun:+v});if(!live){SS[id(s)]={avg:+v,n:1};return}
+    api('rate',{p_dev:st.dev,p_story:id(s),p_stars:+v}).then(r=>{SS[id(s)]={...SS[id(s)],...r,story:id(s)};keepSS();paint()}).catch(()=>{$('#avg').textContent='Could not send your stars. Please tap again later.'})};
+  if(ONLY&&live){comments(s);loadStats(1).then(()=>$('#avg')&&paint())}
   $('#quit').onclick=()=>put({quit:F().quit?0:1});
   $('#feel').onclick=e=>{const v=e.target.dataset.f;if(v===undefined)return;put({lv:+v});
     const n=s.g==='k'?(v==='1'&&!ONLY?'A1':''):L[L.indexOf(s.l)+ +v];$('#adv').textContent=ONLY&&v!=='-1'?'Great. Try another story.':v==='0'?`Great. Read more ${s.g==='k'?'Marugoto (Lessons 1–12)':s.l} stories.`:n?`Try ${n} stories too.`:v==='1'?'Try Japanese books and news too.':'Take your time, and use the furigana and word hints.'};
@@ -181,14 +202,14 @@ const send=async(s,f,secs,old)=>{if(!live||!st.cls)return'';const ok=old||secs>=
   try{const r=await api('read',{p_uid:st.cls.uid,p_story:id(s),p_chars:s.c,p_fun:f.fun||null,p_diff:f.lv??null,p_quit:!!f.quit,p_secs:old?null:secs,p_done:ok});
     return r!=='ok'?'Could not send to your class.':f.quit?'Rating sent.':ok?'Added to your class record.':'Rating sent. To count this story in your total, finish reading and tap again.'}catch(e){return'Could not send to your class. Please tap again later.'}};
 const SAMPLE={name:'見本のクラス',members:18,total:68400,week:12850,mine:1240,rank:[{nick:'うみねこ',chars:2310,n:10},{nick:'Momo',chars:1980,n:8},{nick:'カレー',chars:1650,n:7},{nick:'Leo',chars:1420,n:6},{nick:'さくら',chars:1240,n:5}],fun:[{story:'a1-s-2',n:14,pct:79},{story:'b1-i-1',n:9,pct:78},{story:'a1-s-7',n:12,pct:67},{story:'a2-h-1',n:11,pct:64},{story:'a1-n-8',n:10,pct:60}],most:[{story:'a1-m-1',n:17},{story:'a1-s-2',n:14},{story:'a1-s-7',n:12},{story:'a2-h-1',n:11},{story:'a1-n-8',n:10}],words:[['灯台',9],['さびしい',8],['どんぐり',8],['疑う',7],['せんたくもの',6],['勇者',6],['余白',5],['感動',5],['宝',4],['歯車',4]].map(([word,n])=>({word,n}))};
-function joinForm(msg){const c=st.cls||{};app.innerHTML=`<form class="read" id="jf"><h2>みんなの広場に 入る</h2><label>クラスの 合言葉（先生に 聞いて ください）<input id="jc" required maxlength="30" autocomplete="off" value="${esc(c.code||'')}"></label><label>ニックネーム（12字まで。本当の 名前は 書かないで ください）<input id="jn" required maxlength="12" autocomplete="off" value="${esc(c.nick||'')}"></label><label class="ck"><input type="checkbox" id="jr" ${c.rank?'checked':''}> ランキングに ニックネームを 出す</label>
-  <p class="tag">先生のデータベースに 送るもの：ニックネーム、読んだ 話、感想、読んだ 時間、保存した 単語。クラスの 人に 見えるのは、みんなの 合計と、ランキングに 出した ニックネームだけです。<br>Sent to your teacher's database: nickname, stories read, ratings, reading time and saved words. Classmates see only class totals, and your nickname if you join the ranking.</p><p id="je" role="alert"><b>${esc(msg||'')}</b></p><button class="pri">入る / Join</button></form>`;
+function joinForm(msg){const c=st.cls||{};app.innerHTML=`<form class="read" id="jf"><h2>${E('みんなの広場に 入る','Join your class')}</h2><label>${E('クラスの 合言葉（先生に 聞いて ください）','Class password (ask your teacher)')}<input id="jc" required maxlength="30" autocomplete="off" value="${esc(c.code||'')}"></label><label>${E('ニックネーム（12字まで。本当の 名前は 書かないで ください）','Nickname (up to 12 characters; please do not use your real name)')}<input id="jn" required maxlength="12" autocomplete="off" value="${esc(c.nick||'')}"></label><label class="ck"><input type="checkbox" id="jr" ${c.rank?'checked':''}> ${E('ランキングに ニックネームを 出す','Show my nickname in the class ranking')}</label>
+  <p class="tag">${E('先生のデータベースに 送るもの：ニックネーム、読んだ 話、感想、読んだ 時間、保存した 単語、コメント。クラスの 人に 見えるのは、みんなの 合計、コメントと その ニックネーム、ランキングに 出した ニックネームだけです。<br>','')}Sent to your teacher's database: nickname, stories read, ratings, reading time, saved words and comments. Classmates see class totals, your comments with your nickname, and your nickname in the ranking if you choose.</p><p id="je" role="alert"><b>${esc(msg||'')}</b></p><button class="pri">${E('入る / Join','Join')}</button></form>`;
   $('#jf').onsubmit=async e=>{e.preventDefault();const n={uid:c.uid||crypto.randomUUID(),code:$('#jc').value.trim(),nick:$('#jn').value.trim(),rank:$('#jr').checked};
     let r;try{r=await api('join',{p_code:n.code,p_uid:n.uid,p_nick:n.nick,p_rank:n.rank,p_level:st.lv})}catch(x){r='net'}
-    if(r!=='ok'){$('#je').textContent={code:'合言葉が ちがいます。',nick:'ニックネームを 書いて ください。',taken:'その ニックネームは もう 使われて います。',full:'クラスが いっぱいです。先生に 聞いて ください。'}[r]||'つながりませんでした。あとで もう一度 して ください。';return}
+    if(r!=='ok'){$('#je').textContent=ONLY?({code:'Wrong class password.',nick:'Please write a nickname.',taken:'Someone already uses this nickname.',full:'The class is full. Please ask your teacher.'}[r]||'Could not connect. Please try again later.'):({code:'合言葉が ちがいます。',nick:'ニックネームを 書いて ください。',taken:'その ニックネームは もう 使われて います。',full:'クラスが いっぱいです。先生に 聞いて ください。'}[r]||'つながりませんでした。あとで もう一度 して ください。');return}
     const first=!c.uid;st.cls=n;save();
     if(first){for(const[k,f]of Object.entries(st.fb)){const s=D.S.find(x=>id(x)===k);if(s)await send(s,f,0,true)}for(const i of st.words)if(D.D[i])await api('word',{p_uid:n.uid,p_word:D.D[i][0].trim()}).catch(()=>{})}
-    klass()}}
+    if(st.back){const b=st.back;st.back=null;save();return go(b)}klass()}}
 async function klass(){
   if(live&&!st.cls)return joinForm();let k=SAMPLE;
   if(live){app.innerHTML='<p class="read">読んで います…</p>';try{k=await api('class',{p_uid:st.cls.uid})}catch(e){if(location.hash==='#class')app.innerHTML='<div class="read"><p>つながりませんでした。</p><button data-go="class">もう一度</button></div>';return}if(location.hash!=='#class')return;if(!k)return joinForm('もう一度 入って ください。')}
@@ -196,10 +217,29 @@ async function klass(){
   const li=(a,f)=>a.map(x=>[x,T(x.story)]).filter(x=>x[1]).map(([x,s])=>`<li><button class="ln" data-go="${x.story}"><b>${esc(s.t)}</b><span>${s.l}　${f(x)}</span></button></li>`).join('')||'<li class="tag">3人が 読むと、ここに 出ます。</li>';
   app.innerHTML=`<div class="plaza">${live?'':'<p class="box"><b>これは 見本です。</b> 数字も ニックネームも 本物では ありません。</p>'}<h2>${esc(k.name)}の 広場</h2>
   <div class="box"><p style="margin:0">みんなで 読んだ 字（${N(k.members)}人）</p><p class="big">${N(k.total)}字</p><div class="sea"><b style="width:${k.total/goal*100}%"></b></div><p class="tag">つぎの 港まで、あと ${N(goal-k.total)}字　／　今週 みんなで ${N(k.week)}字、わたし ${N(k.mine)}字</p></div>
-  <div class="cols"><section><h3>おもしろかった 本</h3><ol>${li(k.fun,x=>`「とても」${N(x.pct)}%（${N(x.n)}人）`)}</ol></section><section><h3>よく 読まれた 本</h3><ol>${li(k.most,x=>`${N(x.n)}人`)}</ol></section>
+  <div class="cols"><section><h3>おもしろかった 本</h3><ol>${li(k.fun,x=>x.avg?`★ ${x.avg}（${N(x.n)}人）`:`「とても」${N(x.pct)}%（${N(x.n)}人）`)}</ol></section><section><h3>よく 読まれた 本</h3><ol>${li(k.most,x=>`${N(x.n)}人`)}</ol></section>
   <section><h3>今週 たくさん 読んだ 人</h3><ol>${k.rank.map(x=>`<li class="rk"><b>${esc(x.nick)}</b><span>${N(x.chars)}字　${N(x.n)}話</span></li>`).join('')||'<li class="tag">今週は まだ いません。</li>'}</ol><p class="tag">毎週 月曜日に 0に なります。</p></section>
   <section><h3>みんなが 保存した 単語</h3><div class="row">${k.words.map(x=>{const d=D.D.find(y=>y[0].trim()===x.word);return d?`<span class="wd"><b>${esc(x.word)}</b> ${N(x.n)}人<br><small>${d[1].trim()!==x.word?esc(d[1])+'　':''}${esc(d[2])}</small></span>`:''}).join('')||'<span class="tag">2人が 同じ 単語を 保存すると、ここに 出ます。</span>'}</div></section></div>${live?'<button id="ed" style="margin-top:20px">ニックネームや ランキングを 変える</button>':''}</div>`;
   if(live)$('#ed').onclick=()=>joinForm()}
+const keepSS=()=>{try{localStorage.setItem('minato1s',JSON.stringify(SS))}catch(e){}};
+function loadStats(force){if(!live||(!force&&Date.now()-SSt<60000))return Promise.resolve();SSt=Date.now();
+  return api('stats',{}).then(a=>{const o={};for(const x of a)o[x.story]=x;const ch=JSON.stringify(o)!==JSON.stringify(SS);SS=o;keepSS();if(ch&&!force&&(!location.hash||location.hash==='#home'))home()}).catch(()=>{})}
+const RX=[['like','👍'],['funny','😂'],['wow','😮'],['heart','❤️']];
+async function comments(s){const el=$('#cml'),f=$('#cmf');if(!el)return;let a;
+  try{a=await api('comments',{p_story:id(s),p_dev:st.dev})}catch(e){el.innerHTML='<p class="tag">Could not load comments.</p>';return}
+  if(!el.isConnected)return;
+  el.innerHTML=a.length?a.map(c=>`<div class="cmt" data-c="${c.id}"><p class="who"><b>${esc(c.nick)}</b> <span class="tag">${new Date(c.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span></p><p>${esc(c.body)}</p><div class="row rx">${RX.map(([k,e])=>`<button data-rx="${k}" aria-pressed="${c.my.includes(k)}" aria-label="${k}">${e}${c.r[k]?' '+c.r[k]:''}</button>`).join('')}${c.mine?'<button class="del" data-del="1">Delete</button>':''}</div></div>`).join(''):'<p class="tag">No comments yet. Write the first one!</p>';
+  el.onclick=async e=>{const b=e.target.closest('button'),c=e.target.closest('.cmt');if(!b||!c)return;
+    if(b.dataset.del&&b.dataset.del!=='2'){b.dataset.del='2';b.textContent='Delete? Tap again';return}
+    b.disabled=true;try{b.dataset.rx?await api('react',{p_comment:+c.dataset.c,p_dev:st.dev,p_emoji:b.dataset.rx}):await api('uncomment',{p_id:+c.dataset.c,p_dev:st.dev})}catch(x){}
+    comments(s);if(b.dataset.del)loadStats(1)};
+  f.innerHTML=st.cls?`<label class="tag" for="cmt">Write a comment as <b>${esc(st.cls.nick)}</b> (Japanese or English, up to 300 characters). Be kind. Your teacher can see all comments.</label><textarea id="cmt" maxlength="300" rows="3"></textarea><div class="row"><button class="pri" id="cmp">Post</button><span class="tag" id="cmm" role="status"></span></div>`
+    :'<p class="tag">To write a comment, join your class first. You can react with 👍 😂 😮 ❤️ without joining.</p><button id="cmj">Join my class</button>';
+  if(!st.cls){$('#cmj').onclick=()=>{st.back=id(s);save();go('class')};return}
+  $('#cmp').onclick=async e=>{const t=$('#cmt').value.trim();if(!t)return;e.target.disabled=true;let r;
+    try{r=await api('comment',{p_story:id(s),p_dev:st.dev,p_uid:st.cls.uid,p_body:t})}catch(x){r='net'}
+    if(r==='ok'){loadStats(1);return comments(s)}
+    e.target.disabled=false;$('#cmm').textContent={join:'Please join your class again.',slow:'Please wait a few minutes before posting again.',long:'Please make it shorter.'}[r]||'Could not post. Please try again later.'}}
 function hint(el){document.querySelectorAll('.t.on').forEach(x=>x.classList.remove('on'));const H=$('#hint');if(!el){H.hidden=true;return}
   el.classList.add('on');const i=+el.dataset.d,d=D.D[i],ks=[...new Set([...d[0]])].filter(c=>D.K[c]);
   H.innerHTML=`<div><strong>${esc(d[0])}</strong>${d[1]!==d[0]&&/[一-龯]/.test(d[0])?esc(d[1]):''}<p>${esc(d[2])}</p>${ks.length?`<div class="kj">${ks.map(c=>`<div><b>${c}</b>${esc(D.K[c][0])}<br>${esc([D.K[c][1],D.K[c][2]].filter(Boolean).join('　'))}</div>`).join('')}</div>`:''}<div class="row"><button id="aw">${st.words.includes(i)?E('単語に入っています','Saved'):E('単語に入れる','Save word')}</button><button id="ch">${E('とじる','Close')}</button></div></div>`;
@@ -209,7 +249,7 @@ function route(){hint();const h=location.hash.slice(1),s=D.S.find(x=>id(x)===h);
 document.addEventListener('click',e=>{const t=e.target.closest('.t'),g=e.target.closest('[data-go]');if(g)return go(g.dataset.go);if(t)return t.classList.contains('on')?hint():hint(t);if(!e.target.closest('#hint'))hint()});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('t')){e.preventDefault();hint(e.target)}if(e.key==='Escape')hint()});
 $('#goTest').onclick=()=>D&&go('test');$('#goGuide').onclick=()=>D&&go('guide');$('#goHome').onclick=()=>D&&go('home');$('#goWords').onclick=()=>D&&go('words');$('#goClass').onclick=()=>D&&go('class');
-if(ONLY){document.title='にほんご Easy Reading: Marugoto L1–12';$('#goTest').remove();$('#goGuide').textContent='How to use';if(!live)$('#goClass').remove();else $('#goClass').textContent='Class';$('#goHome').textContent='Stories';$('#goWords').textContent='My Records';$('footer').innerHTML='These stories are AI-written drafts. This is not an official Marugoto website. Word and kanji notes are based on JMdict / KANJIDIC2 by <a href="https://www.edrdg.org/">EDRDG</a> (CC BY-SA 4.0). Your records stay in this browser'+(live?', and are sent to your class database only if you join your class.':'.')}
+if(ONLY){document.title='にほんご Easy Reading: Marugoto L1–12';$('#goTest').remove();$('#goGuide').textContent='How to use';if(!live)$('#goClass').remove();else $('#goClass').textContent='Class';$('#goHome').textContent='Stories';$('#goWords').textContent='My Records';$('footer').innerHTML='These stories are AI-written drafts. This is not an official Marugoto website. Word and kanji notes are based on JMdict / KANJIDIC2 by <a href="https://www.edrdg.org/">EDRDG</a> (CC BY-SA 4.0). Your records stay in this browser'+(live?'. Star ratings and reactions are shared without your name, so the best stories come first. Reading records are sent to your class database only if you join your class.':'.')}
 if(!ONLY&&!live&&/github\.io$/.test(location.hostname))$('#goClass').remove();
 window.addEventListener('hashchange',()=>D&&route());
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;D.S=D.S.filter(s=>(s.g==='k')===ONLY);if(!ONLY&&st.show==='K')st.show=null;route()}).catch(()=>{$('#load').textContent='読み込めませんでした。ページを もう一度 開いてください。'});

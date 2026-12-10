@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""毎週の入れかえ。今週の新作10話のうち、星の上位5話を書庫（Library）へ移し、下位5話を退場させる。
+
+  python3 tools/rotate.py            # 条件を満たせば入れかえる
+  python3 tools/rotate.py --dry-run  # 結果を表示するだけ
+  python3 tools/rotate.py --force    # 票が少なくても入れかえる
+  python3 tools/rotate.py --catalog  # これまでの話（退場したものも）の一覧。新作のテーマ選びに使う
+
+最後の行に JSON を出す: {"rotated": bool, "need_new": bool, "reason": "..."}
+need_new が true のときだけ、新作10話を作る。
+"""
+import json, re, os, sys, csv, datetime, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+DATA = os.path.join(ROOT, 'data.json')
+ARCH = os.path.join(HERE, 'archive')
+RETIRED = os.path.join(ARCH, 'retired.json')
+LOG = os.path.join(ARCH, 'rotation-log.csv')
+
+MIN_DAYS = 6       # 新作を出してから最低6日
+MIN_VOTES = 10     # 今週の10話の星の合計が10票未満なら、もう1週間ようすを見る
+KEEP = 5
+PRIOR_MEAN, PRIOR_N = 3, 2   # ページの並べかえと同じ式
+
+
+def sid(s):
+    return f"{s['l']}-{s['g']}-{s['n']}".lower()
+
+
+def config():
+    t = open(os.path.join(ROOT, 'config.js'), encoding='utf-8').read()
+    u = re.search(r"url:\s*'([^']*)'", t)
+    k = re.search(r"key:\s*'([^']*)'", t)
+    return (u.group(1) if u else ''), (k.group(1) if k else '')
+
+
+def stats():
+    url, key = config()
+    if not url or not key:
+        return None
+    req = urllib.request.Request(url.rstrip('/') + '/rest/v1/rpc/minato_stats', data=b'{}', method='POST',
+                                 headers={'apikey': key, 'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return {x['story']: x for x in json.load(r)}
+
+
+def score(x):
+    n = int(x.get('n') or 0)
+    return ((float(x.get('avg') or 0)) * n + PRIOR_MEAN * PRIOR_N) / (n + PRIOR_N)
+
+
+def text_of(s):
+    return ''.join(seg[0] for p in s['p'] for t in p for seg in t[0])
+
+
+def catalog(data):
+    retired = json.load(open(RETIRED, encoding='utf-8')) if os.path.exists(RETIRED) else []
+    rows = [(s, 'library' if s.get('st') != 'new' else 'this week') for s in data['S'] if s['g'] == 'k'] + [(s, 'retired') for s in retired]
+    try:
+        st = stats() or {}
+    except Exception:
+        st = {}
+    print('id | 状態 | ジャンル | 題 | テーマ | 星(票) | 冒頭')
+    for s, state in rows:
+        x = st.get(sid(s)) or s.get('fin') or {}
+        print(f"{s['n']} | {state} | {s['s']} | {s['t']} | {s.get('th', '')} | {x.get('avg', '-')}({x.get('n', 0)}) | {text_of(s)[:60]}")
+    from collections import Counter, defaultdict
+    g = Counter(s['s'] for s, _ in rows)
+    sc = defaultdict(list)
+    for s, _ in rows:
+        x = st.get(sid(s)) or s.get('fin') or {}
+        if x.get('n'):
+            sc[s['s']].append(float(x['avg']))
+    print('\nジャンル別: ' + '、'.join(f"{k} {v}話" + (f"（平均★{sum(sc[k])/len(sc[k]):.1f}）" if sc[k] else '') for k, v in g.most_common()))
+
+
+def main():
+    dry, force = '--dry-run' in sys.argv, '--force' in sys.argv
+    data = json.load(open(DATA, encoding='utf-8'))
+    if '--catalog' in sys.argv:
+        return catalog(data)
+    batch = [s for s in data['S'] if s.get('st') == 'new']
+    today = datetime.date.today()
+    if not batch:
+        print(json.dumps({'rotated': False, 'need_new': True, 'reason': '今週の新作がないので作る'}, ensure_ascii=False))
+        return
+    try:
+        st = stats()
+    except Exception as e:
+        print(json.dumps({'rotated': False, 'need_new': False, 'reason': f'Supabase に届かない: {e}'}, ensure_ascii=False))
+        return
+    if st is None and not force:
+        print(json.dumps({'rotated': False, 'need_new': False, 'reason': 'config.js に Supabase がまだ入っていない（評価が集まらないので入れかえない）'}, ensure_ascii=False))
+        return
+    st = st or {}
+    since = min(datetime.date.fromisoformat(s['since']) for s in batch)
+    votes = sum(int((st.get(sid(s)) or {}).get('n') or 0) for s in batch)
+    days = (today - since).days
+    print(f'今週の新作 {len(batch)}話（{since} から {days}日）、星 {votes}票')
+    if not force and days < MIN_DAYS:
+        print(json.dumps({'rotated': False, 'need_new': False, 'reason': f'まだ{days}日目'}, ensure_ascii=False))
+        return
+    if not force and votes < MIN_VOTES:
+        print(json.dumps({'rotated': False, 'need_new': False, 'reason': f'星が{votes}票で、{MIN_VOTES}票に足りない。もう1週間このまま'}, ensure_ascii=False))
+        return
+    order = sorted(batch, key=lambda s: (score(st.get(sid(s)) or {}), int((st.get(sid(s)) or {}).get('n') or 0),
+                                         int((st.get(sid(s)) or {}).get('reads') or 0)), reverse=True)
+    keep, drop = order[:KEEP], order[KEEP:]
+    for i, s in enumerate(order, 1):
+        x = st.get(sid(s)) or {}
+        print(f"{i:2}. {'残す' if s in keep else '退場'}  {s['t']}（{s['s']}）★{x.get('avg', '-')} {x.get('n', 0)}票 コメント{x.get('c', 0)} 読了{x.get('reads', 0)}")
+    if dry:
+        print(json.dumps({'rotated': False, 'need_new': False, 'reason': 'dry-run'}, ensure_ascii=False))
+        return
+    os.makedirs(ARCH, exist_ok=True)
+    new_log = not os.path.exists(LOG)
+    with open(LOG, 'a', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        if new_log:
+            w.writerow(['date', 'batch', 'story', 'title', 'genre', 'theme', 'rank', 'avg', 'n', 'comments', 'reads', 'result'])
+        for i, s in enumerate(order, 1):
+            x = st.get(sid(s)) or {}
+            w.writerow([today.isoformat(), s.get('w', ''), sid(s), s['t'], s['s'], s.get('th', ''), i, x.get('avg', ''),
+                        x.get('n', 0), x.get('c', 0), x.get('reads', 0), 'keep' if s in keep else 'retire'])
+    for s in batch:
+        x = st.get(sid(s)) or {}
+        s['fin'] = {'avg': x.get('avg'), 'n': x.get('n', 0), 'c': x.get('c', 0), 'reads': x.get('reads', 0), 'date': today.isoformat()}
+    for s in keep:
+        s['st'] = 'lib'
+    retired = json.load(open(RETIRED, encoding='utf-8')) if os.path.exists(RETIRED) else []
+    retired += drop
+    json.dump(retired, open(RETIRED, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    data['S'] = [s for s in data['S'] if s not in drop]
+    json.dump(data, open(DATA, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print(json.dumps({'rotated': True, 'need_new': True, 'reason': f'{len(keep)}話を書庫へ、{len(drop)}話を退場'}, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    main()

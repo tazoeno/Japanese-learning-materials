@@ -1,5 +1,5 @@
 {
-  "_note": "挿し絵の場面（英語）。話の id ごとに1つ。落ちをばらさない場面にする。絵のスタイルは tools/illustrate.py の STYLE で共通",
+  "_note": "挿し絵の場面（英語）。話の id ごとに1つ。落ちをばらさない場面にする。絵のスタイルは tools/illustrate.py の STYLE で共通。追加・変更すると GitHub Actions が描く",
   "a1-k-1": "A plump orange tabby cat sleeping happily curled up on a cozy sofa in a sunny Japanese apartment living room in the afternoon, a fish-shaped cushion nearby.",
   "a1-k-2": "A young woman student lying awake in bed at midnight in a small old Japanese apartment, listening to soft piano music through the wall, moonlight through the window.",
   "a1-k-3": "Early morning in a quiet Japanese park with cherry trees and a bench; a young woman in a casual dress stands waiting and looking at her watch, a small friendly dog sits beside her, pale dawn sky.",

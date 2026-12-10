@@ -1,4 +1,4 @@
 // クラス共有の設定。
-// gas: Google スプレッドシート＋GAS のウェブアプリ URL（…/exec）。入っていればこちらを使う（設置は tools/gas/README.md）
-// url / key: 以前の Supabase。gas が空のあいだだけ使う。secret キーや service_role キーは、絶対に入れないこと。
-window.MINATO = { gas: '', url: 'https://udshzrewyjcicfnsblgb.supabase.co', key: 'sb_publishable_h6ArOCN2uOlrJXzTBSABKQ_-k7uG3Qe', code: 'nihongo' };
+// gas: Google スプレッドシート「学習者が作る多読図書館」の Apps Script ウェブアプリ URL（設置は tools/gas/README.md）
+// Code.gs を直したら［デプロイを管理］で新バージョンにする（URL は変わらない）
+window.MINATO = { gas: 'https://script.google.com/macros/s/AKfycbwtWkaOtmMELobUrg6gExK0bR5MFMhKhDLkqYY649v3HHfZZk0BHv4dUy-1q5tj1Ho/exec', code: 'nihongo' };

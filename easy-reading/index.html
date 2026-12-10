@@ -31,7 +31,7 @@ header button{border-color:#fff;color:#fff}header button.pri{background:#fff;col
 .shelf h2 small{font:400 14px "BIZ UDPGothic",sans-serif;color:var(--sub)}.shelf h2 b{font:700 14px "BIZ UDPGothic",sans-serif;background:var(--red);color:var(--bg);padding:3px 10px;border-radius:5px}
 .books{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 18px;margin-top:12px;border-bottom:10px solid var(--line);padding-inline:8px}
 .book{display:block;padding:0;border:0;border-radius:4px 7px 0 0;overflow:hidden;text-align:left;background:var(--c);color:#fff;position:relative;min-height:190px}
-.book svg{position:absolute;inset:auto 0 0 0;width:100%;height:96px}
+.book svg,.book img.cv{position:absolute;inset:auto 0 0 0;width:100%;height:96px}.book img.cv{object-fit:cover}
 .book span{display:block;word-break:keep-all;overflow-wrap:anywhere;position:relative;padding:12px 12px 100px 18px;font:700 18px/1.35 "Zen Maru Gothic",sans-serif}
 .book i{display:block;font:400 13px "BIZ UDPGothic",sans-serif;margin-bottom:4px}
 .book::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:#0003;z-index:1}
@@ -60,7 +60,7 @@ footer{color:var(--sub);font-size:14px;padding-block:28px 40px}footer a{color:va
 .txt{font-size:var(--fs,20px);line-height:2.35}.txt p{margin:0 0 .5em}
 .t{cursor:pointer;border-radius:4px;border-bottom:1px dotted var(--line)}.t:hover,.t.on{background:var(--pale)}.t.on{border-bottom:2px solid var(--red)}.nw{border-bottom:3px double var(--red)}.k12{word-break:keep-all;overflow-wrap:anywhere}.k12 .t:not(.nw):not(.on):not(:hover){border-color:transparent}
 rt{font-size:.5em;color:var(--sub);user-select:none}.nofuri rt{display:none}.nofuri{line-height:2}
-.pic{display:block;width:100%;max-width:560px;height:auto;margin:10px auto 22px;border-radius:12px}
+.pic{display:block;width:100%;max-width:560px;height:auto;margin:10px auto 22px;border-radius:12px}img.pic{aspect-ratio:16/9;object-fit:cover}
 .box{background:var(--pale);border-radius:10px;padding:18px 20px;margin-top:22px}.box h3{font-size:20px}
 .opt{display:block;width:100%;text-align:left;margin-top:8px;font-weight:400;background:var(--bg);color:var(--ink);border-color:var(--line)}
 .opt.ok{border-color:#2c8a4b;box-shadow:inset 0 0 0 1px #2c8a4b}.opt.ng{border-color:var(--red);opacity:.75}.q{margin-top:14px;line-height:2}
@@ -76,6 +76,7 @@ rt{font-size:.5em;color:var(--sub);user-select:none}.nofuri rt{display:none}.nof
 <script>window.ONLY='k'</script>
 <script src="config.js"></script>
 <script src="art.js"></script>
+<script src="img/index.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s),app=$('#app'),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -103,7 +104,10 @@ const shelves=()=>{const K=D.S.filter(s=>s.g==='k');return[ranked(K.filter(s=>s.
 const stars=k=>{const a=SS[k]||{};return +a.n?`★ ${(+a.avg).toFixed(1)}<small> (${a.n})</small>`:'☆ —'};
 const rb=a=>a.map(x=>x[1]?`<ruby>${esc(x[0])}<rt>${esc(x[1])}</rt></ruby>`:esc(x[0])).join('');
 const tx=p=>p.map(t=>t[1]<0?rb(t[0]):`<span class="t${t[2]?' nw':''}" role="button" tabindex="0" data-d="${t[1]}">${rb(t[0])}</span>`).join('');
-const pic=(s,p)=>{const w=p.map(t=>t[0].map(x=>x[0]).join('')).join('');return((window.PICS||{})[id(s)]||[]).filter(a=>w.includes(a[0])).map(a=>`<svg class="pic" viewBox="0 0 360 200" role="img" aria-label="${esc(a[1])}">${a[2]}</svg>`).join('')};
+const HASIMG=k=>(window.IMGS||[]).includes(k),IMGTAG=(k,alt,c)=>`<img class="${c}" src="img/${k}.webp" alt="${esc(alt||'')}" loading="lazy" width="960" height="540">`;
+const pic=(s,p)=>{const w=p.map(t=>t[0].map(x=>x[0]).join('')).join(''),k=id(s),P=(window.PICS||{})[k]||[];
+  if(HASIMG(k)){const a=P[0];if(a?w.includes(a[0]):s.p.indexOf(p)===0)return IMGTAG(k,a&&a[1],'pic');return''}
+  return P.filter(a=>w.includes(a[0])).map(a=>`<svg class="pic" viewBox="0 0 360 200" role="img" aria-label="${esc(a[1])}">${a[2]}</svg>`).join('')};
 const GE={ニュース:'News',動物:'Animals',食べもの:'Food',スポーツ:'Sports',町の話:'Town life',ふしぎな話:'Strange',冒険:'Adventure',心あたたまる話:'Heartwarming',仕事の話:'Work',季節の話:'Seasons',SF:'Sci-fi',ユーモア:'Funny',こわい話:'Scary',物語:'Story',推理:'Mystery',異世界:'Fantasy',本当の話:'True facts',家族の話:'Family',文化:'Culture',なぞなぞ:'Riddle'},ge=x=>ONLY&&GE[x]||x;
 const id=s=>`${s.l}-${s.g}-${s.n}`.toLowerCase();
 const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
@@ -137,7 +141,7 @@ function guide(){if(!ONLY)return guideL();const i=D.D.findIndex(x=>x[0]==='食�
 function home(){
   if(!(ONLY?st.seen:st.seenL))return guide();
   if(ONLY){loadStats();const[N,Lb]=shelves(),card=(s,i)=>{const k=id(s),P=(window.PICS||{})[k],a=SS[k]||{};
-    return `<button class="book k" data-go="${k}"><span><i>${esc(ge(s.s))}${st.done[k]?' ✓ Read':''}</i>${esc(s.t)}<b class="rt">${stars(k)}${+a.c?` · 💬 ${a.c}`:''}</b></span><svg viewBox="${P?'0 0 360 200':'0 0 200 100'}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${P?P[0][2]:s.ic?`<rect width="200" height="100" fill="hsl(${[...s.t].reduce((h,c)=>h+c.charCodeAt(0),0)%360} 45% 88%)"/><text x="100" y="70" text-anchor="middle" font-size="52">${s.ic}</text>`:ART.m}</svg>${s.st==='new'?'<em class="nb">NEW</em>':''}</button>`};
+    return `<button class="book k" data-go="${k}"><span><i>${esc(ge(s.s))}${st.done[k]?' ✓ Read':''}</i>${esc(s.t)}<b class="rt">${stars(k)}${+a.c?` · 💬 ${a.c}`:''}</b></span>${HASIMG(k)?IMGTAG(k,'','cv'):`<svg viewBox="${P?'0 0 360 200':'0 0 200 100'}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${P?P[0][2]:s.ic?`<rect width="200" height="100" fill="hsl(${[...s.t].reduce((h,c)=>h+c.charCodeAt(0),0)%360} 45% 88%)"/><text x="100" y="70" text-anchor="middle" font-size="52">${s.ic}</text>`:ART.m}</svg>`}${s.st==='new'?'<em class="nb">NEW</em>':''}</button>`};
     app.innerHTML=(N.length?`<section class="shelf"><h2>New this week<small>Read and give stars ★. The 5 best stories stay in the Library. New stories come every Monday.</small></h2><div class="books">${N.map(card).join('')}</div></section>`:'')+
     `<section class="shelf"><h2>Library<small>Our class favorites. The best-rated stories come first.</small></h2><div class="books">${Lb.map(card).join('')}</div></section>`;return}
   const B=books(),lv=st.show||st.lv||'A1',ty=st.type||'';

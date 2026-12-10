@@ -1,0 +1,43 @@
+# にほんご Easy Reading: 挿し絵のない話に、Gemini API で挿し絵を描いてコミットする。
+# 新作が data.json に入ったとき（push）と、手で動かしたとき（Actions の Run workflow）に動く。
+# キーはリポジトリの Secrets の GEMINI_API_KEY。1回に描くのは最大12枚（費用の上限）。
+name: easy-reading illustrate
+on:
+  push:
+    branches: [main]
+    paths: ['easy-reading/data.json', 'easy-reading/tools/scenes.json']
+  workflow_dispatch:
+    inputs:
+      redo:
+        description: '描き直す話の id（空白区切り。例: a1-k-1 a1-k-3）'
+        required: false
+        default: ''
+      max:
+        description: '1回に描く最大枚数'
+        required: false
+        default: '12'
+permissions:
+  contents: write
+concurrency: easy-reading-illustrate
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q pillow
+      - name: Draw
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          REDO: ${{ github.event.inputs.redo }}
+          MAX: ${{ github.event.inputs.max || '12' }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then echo "GEMINI_API_KEY が Secrets にない。何もしない"; exit 0; fi
+          python3 easy-reading/tools/illustrate.py --max "$MAX" ${REDO:+--redo $REDO}
+      - name: Commit
+        run: |
+          git add easy-reading/img
+          if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "easy-reading: 挿し絵を追加"
+          git pull --rebase -q origin main && git push

@@ -16,7 +16,24 @@ IMG = os.path.join(ROOT, 'img')
 STYLE = ("Soft watercolor children's picture-book illustration, warm pastel colors, gentle hand-drawn lines, "
          "simple uncluttered composition, wide landscape format. Absolutely no text, letters, numbers or signs with writing anywhere in the image. ")
 # 上から順にためす。最初に成功したモデルを使う（モデルの名前は変わることがあるので、環境変数 IMG_MODEL で先頭に足せる）
-MODELS = [m for m in [os.environ.get('IMG_MODEL'), 'gemini-2.5-flash-image', 'gemini-3.1-flash-image', 'imagen-4.0-fast-generate-001'] if m]
+PREFER = ['gemini-2.5-flash-image', 'gemini-3.1-flash-lite-image', 'gemini-3.1-flash-image', 'imagen-4.0-fast-generate-001']
+MODELS = [m for m in [os.environ.get('IMG_MODEL')] + PREFER if m]
+
+
+def image_models(key):
+    # このキーで使える、画像を作れそうなモデルの名前（安そうな順）
+    names, tok = [], ''
+    while True:
+        req = urllib.request.Request(API.rstrip('/') + '?pageSize=200' + ('&pageToken=' + tok if tok else ''), headers={'x-goog-api-key': key})
+        j = json.load(urllib.request.urlopen(req, timeout=60))
+        for m in j.get('models', []):
+            n = m['name'].split('/')[-1]
+            if 'image' in n and 'generateContent' in m.get('supportedGenerationMethods', []) or n.startswith('imagen'):
+                names.append(n)
+        tok = j.get('nextPageToken')
+        if not tok: break
+    rank = lambda n: (0 if 'lite' in n else 1 if 'flash' in n else 2, 'preview' in n, n)
+    return sorted(set(names), key=rank)
 API = 'https://generativelanguage.googleapis.com/v1beta/models/'
 
 
@@ -83,21 +100,30 @@ def main():
         return
     if not key:
         sys.exit('GEMINI_API_KEY がない')
+    global MODELS
+    try:
+        avail = image_models(key)
+        print('使える画像モデル:', avail, file=sys.stderr)
+        MODELS = [m for m in MODELS if m in avail] + [m for m in avail if m not in MODELS]
+    except Exception as e:
+        print('モデル一覧を取れない:', e, file=sys.stderr)
     drawn, failed, model = [], [], None
     for s in todo:
         k = sid(s)
         scene = scenes.get(k) or f"A gentle scene from a short story for beginner learners of Japanese. Theme: {s.get('th', '')}. Title: {s['t']}. Do not show the ending."
-        err = None
+        errs = []
         for m in ([model] if model else MODELS):
             try:
                 to_webp(draw(STYLE + scene, key, m), os.path.join(IMG, k + '.webp'))
-                model = m; drawn.append(k); err = None; break
+                model = m; drawn.append(k); errs = []; break
             except urllib.error.HTTPError as e:
-                err = f'{m}: HTTP {e.code} {e.read()[:200]!r}'
+                errs.append(f'{m}: HTTP {e.code} {e.read()[:300]!r}')
             except Exception as e:
-                err = f'{m}: {e}'
+                errs.append(f'{m}: {e}')
+            print(errs[-1], file=sys.stderr)
+        err = ' / '.join(errs)
         if err:
-            failed.append({'id': k, 'error': err}); print(err, file=sys.stderr)
+            failed.append({'id': k, 'error': err[:600]})
             if not drawn and len(failed) >= 2:
                 break  # 最初から2回続けて失敗したら、キーかモデルの問題なので止める
         time.sleep(2)

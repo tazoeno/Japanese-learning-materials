@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>にほんご Easy Reading</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b6b7c">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Easy Reading">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Maru+Gothic:wght@700;900&display=swap">
 <style>
 /* フィード版（写真SNS風）：1話＝1投稿。表紙の絵の下に最初の文、横にスワイプして続きを読む。話から話へは縦に。
@@ -101,6 +104,22 @@ rt{font-size:.5em;color:var(--sub);user-select:none}.nofuri rt{display:none}
 #consent>div{max-width:520px;margin:auto}#consent h2{font-size:19px;margin:0 0 6px}#consent p{margin:6px 0;font-size:15px;line-height:1.6}#consent .ja{color:var(--sub);font-size:14px}
 #consent .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}#consent button{min-height:44px;padding:8px 18px;border-radius:8px;border:2px solid var(--link);color:var(--link);font-weight:700}#consent button.yes{background:var(--link);color:var(--bg)}
 @media(min-width:560px){main{border-inline:1px solid var(--line)}}
+
+/* アプリとして追加する案内（何話か読んだあとに下から出す） */
+#inst{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px) + 8px);z-index:9;padding:0 12px;animation:up .35s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:0}}
+#inst>div{max-width:496px;margin:auto;background:var(--bg);border:2px solid var(--sea);border-radius:16px;box-shadow:0 6px 24px #0004;padding:14px 16px}
+#inst .hd{display:flex;gap:12px;align-items:center}#inst .hd img{width:48px;height:48px;border-radius:11px;flex:none}
+#inst h2{font-size:17px;margin:0;line-height:1.35}#inst p{margin:2px 0 0;font-size:14px;line-height:1.5;color:var(--sub)}
+#inst .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+#inst .row button{min-height:44px;padding:8px 16px;border-radius:10px;font-weight:700;color:var(--sub)}#inst .row button.yes{background:var(--sea);color:#fff}
+#inst ol{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#inst li{background:var(--pale);border-radius:12px;padding:10px;font-size:13px;line-height:1.45;text-align:center}
+#inst li b{display:block;font-size:12px;color:var(--sea);margin-bottom:4px}
+#inst li .pic{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;margin-bottom:6px}
+#inst li svg{width:30px;height:30px;fill:none;stroke:var(--link);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#inst li .mi{display:flex;align-items:center;gap:6px;background:var(--bg);border-radius:8px;padding:4px 8px;font-size:12px;font-weight:700}
+#inst li .mi svg{width:20px;height:20px}
 </style></head><body>
 <header class="top"><div><h1>にほんご<small>Easy Reading</small></h1><button class="ib" id="furi" aria-pressed="true" aria-label="Furigana">ふりがな</button><button class="ib" id="resb" hidden>Research</button></div></header>
 <main id="feed" aria-live="polite"><p class="load">Loading…</p></main>
@@ -112,6 +131,7 @@ rt{font-size:.5em;color:var(--sub);user-select:none}.nofuri rt{display:none}
 </div></nav>
 <div id="hint" role="status" hidden></div>
 <div id="consent" role="dialog" aria-labelledby="cnh" hidden></div>
+<div id="inst" role="dialog" aria-labelledby="insth" hidden></div>
 <script src="config.js"></script>
 <script src="img/index.js"></script>
 <script>
@@ -252,5 +272,36 @@ fetch('data.json').then(r=>r.json()).then(d=>{D=d;Q=order();feed.innerHTML=stori
   if(live)api('stats',{}).then(a=>{const o={};for(const x of a)o[x.story]=x;SS=o;try{localStorage.setItem('minato1s',JSON.stringify(SS))}catch(e){}
     document.querySelectorAll('.post').forEach(b=>{const k=b.dataset.k,hc=b.querySelector('.hc'),mine=(st.hearts[k]||[]).length,tot=Math.max(hcount(k),mine);hc.dataset.hc=tot-mine;hc.textContent=tot?`♥ ${tot}`:'Be the first to ♥'})}).catch(()=>{})})
   .catch(()=>{feed.innerHTML='<p class="load">Could not load the stories. Please open this page again.</p>'});
+// ── アプリとして追加する案内 ──
+// 何話か読んだところで出す。Android などは「追加」ボタン一つ、iPhone・iPad は共有ボタンからの2コマの案内。
+// もうアプリから開いている人には出さない。「Later」を押したら7日間は出さない。
+{
+const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+st.inst=st.inst||{};if(app&&!st.inst.app){st.inst.app=Date.now();save()}
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const inapp=/Line\/|Instagram|FBAN|FBAV|MicroMessenger|KAKAOTALK/i.test(navigator.userAgent);
+let ev=null,shown=0;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
+addEventListener('appinstalled',()=>{st.inst.done=Date.now();save();close()});
+const I=$('#inst'),close=()=>{I.hidden=true;I.innerHTML=''};
+const SHARE='<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>',PLUS='<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+function show(){if(shown||app||st.inst.done||Date.now()-(st.inst.later||0)<7*864e5)return;
+  if(!$('#consent').hidden||!$('#hint').hidden)return;
+  if(!ios&&!ev)return;
+  shown=1;st.inst.asked=(st.inst.asked||0)+1;save();
+  const top=`<div class="hd"><img src="icons/icon-192.png" alt=""><div><h2 id="insth">Put Easy Reading on your home screen</h2><p>Open it with one tap, like an app. New stories every Monday.</p></div></div>`;
+  let body;
+  if(ios&&inapp)body=`<ol><li style="grid-column:1/-1"><b>First</b>This app cannot do it. Open this page in <strong>Safari</strong>, then come back here.</li></ol><div class="row"><button class="yes" data-i="later">OK</button></div>`;
+  else if(ios)body=`<ol><li><b>Step 1</b><div class="pic">${SHARE}</div>Tap <strong>Share</strong>.<br><small>(No Share button? Tap <strong>•••</strong> first.)</small></li><li><b>Step 2</b><div class="pic"><span class="mi">Add to Home Screen ${PLUS}</span></div>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li></ol><div class="row"><button data-i="later">Later</button><button class="yes" data-i="ok">Done</button></div>`;
+  else body=`<div class="row"><button data-i="later">Later</button><button class="yes" data-i="add">Add</button></div>`;
+  I.innerHTML=`<div>${top}${body}</div>`;I.hidden=false;
+  I.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const w=b.dataset.i;
+    if(w==='later'){st.inst.later=Date.now();save();close()}
+    if(w==='ok'){st.inst.later=Date.now();save();close()}
+    if(w==='add'&&ev){ev.prompt();const r=await ev.userChoice.catch(()=>({}));ev=null;if(r.outcome==='accepted'){st.inst.done=Date.now()}else st.inst.later=Date.now();save();close()}}}
+// 3話を見たら（画面に1.5秒以上）案内する
+const tick=setInterval(()=>{if(shown||app){clearInterval(tick);return}if(V.stories.size>=3)show()},2000);
+}
 }
 </script></body></html>

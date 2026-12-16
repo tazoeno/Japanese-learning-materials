@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>にほんご Easy Reading: Marugoto L1–12</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b6b7c">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Easy Reading">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Maru+Gothic:wght@700;900&display=swap">
 <style>
 /* VOICE everyday learning, calm and friendly
@@ -258,4 +261,4 @@ if(!ONLY&&!live&&/github\.io$/.test(location.hostname))$('#goClass').remove();
 window.addEventListener('hashchange',()=>D&&route());
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;D.S=D.S.filter(s=>(s.g==='k')===ONLY);if(!ONLY&&st.show==='K')st.show=null;route()}).catch(()=>{$('#load').textContent='読み込めませんでした。ページを もう一度 開いてください。'});
 }
-</script></body></html>
+</script><script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script></body></html>

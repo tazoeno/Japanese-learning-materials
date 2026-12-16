@@ -1,75 +1,112 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>にほんご Easy Reading: Feed</title>
+<title>にほんご Easy Reading</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Maru+Gothic:wght@700;900&display=swap">
 <style>
-/* フィード版：短い文と挿し絵を、縦にどんどん読む。話ごとに「スレッド」でつながる。
-   本だな版（shelf.html）と同じ色・同じ記録（localStorage minato1）を使う */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1b20);--ink:light-dark(#14262c,#e9f3f4);--sub:light-dark(#4b6168,#a9c0c6);--sea:light-dark(#0b6b7c,#0b4a57);--pale:light-dark(#e2f2f3,#15303a);--line:light-dark(#d3e3e5,#24434d);--red:light-dark(#c7311f,#ff8a75);--link:light-dark(#0b6b7c,#7fd6e4);--heart:light-dark(#e0245e,#ff6b93)}
+/* フィード版（写真SNS風）：1話＝1投稿。表紙の絵の下に最初の文、横にスワイプして続きを読む。話から話へは縦に。
+   本だな版（shelf.html）と同じ記録（localStorage minato1）を使う。
+   ハートの番号（card）は posts() の分け方で決まるので、分け方は変えないこと */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1b20);--ink:light-dark(#14262c,#e9f3f4);--sub:light-dark(#5b6f75,#a9c0c6);--sea:light-dark(#0b6b7c,#0b4a57);--pale:light-dark(#eef6f7,#15303a);--line:light-dark(#dbe7e9,#24434d);--red:light-dark(#c7311f,#ff8a75);--link:light-dark(#0b6b7c,#7fd6e4);--heart:light-dark(#e0245e,#ff6b93);--ring:conic-gradient(from 210deg,#f2a541,#e0245e,#0b6b7c,#3fb0c0,#f2a541)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
-button{font:inherit;cursor:pointer;color:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip;padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:0}
+a{color:inherit}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
-.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--sea) 94%,transparent);backdrop-filter:blur(8px);color:#fff}
-.top div{max-width:600px;margin:auto;display:flex;align-items:center;gap:8px;padding:10px 16px}
-.top h1{font:900 19px/1.2 "Zen Maru Gothic",sans-serif;margin:0 auto 0 0}
-.top a,.top button{white-space:nowrap;flex:none;color:#fff;border:2px solid #fff8;background:transparent;border-radius:99px;padding:6px 12px;min-height:38px;font-weight:700;font-size:14px;text-decoration:none;display:inline-flex;align-items:center}
-.top button[aria-pressed=true]{background:#fff;color:#0b4a57;border-color:#fff}
+.top{position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.top div{max-width:520px;margin:auto;display:flex;align-items:center;gap:6px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));min-height:52px}
+.top h1{font:900 22px/1 "Zen Maru Gothic",sans-serif;margin:0 auto 0 0;letter-spacing:.01em}
+.top h1 small{font:700 13px "BIZ UDPGothic",sans-serif;color:var(--sub);margin-left:6px}
+.ib{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:12px;font-weight:700;font-size:13px;padding:0 8px}
+.ib[aria-pressed=true]{color:var(--sea)}.ib[aria-pressed=false]{color:var(--sub);text-decoration:line-through}
 
-main{max-width:600px;margin:auto;border-inline:1px solid var(--line);min-height:100vh}
-.post{display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 12px;padding:14px 16px 4px;position:relative}
-.post+.post{border-top:1px solid var(--line)}
-.post.cont{border-top:0}
-.post.cont .who{display:none}
-.av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:var(--c,var(--pale));grid-row:1/span 3;position:relative;z-index:1}
-.post .rail{position:absolute;left:39px;top:66px;bottom:-14px;width:2px;background:var(--line)}
-.post.cont .av{visibility:hidden}
-.post.cont .rail{top:0}
-.post.last .rail{display:none}
-.who{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;line-height:1.4}
-.who b{font:700 17px "Zen Maru Gothic",sans-serif}
-.who span{color:var(--sub);font-size:14px}
-.nb{background:var(--red);color:var(--bg);font:700 11px/1 "BIZ UDPGothic",sans-serif;padding:3px 6px;border-radius:3px}
-.txt{font-size:var(--fs,21px);line-height:2.1;word-break:keep-all;overflow-wrap:anywhere;margin-top:2px}
-.txt p{margin:0 0 .3em}
-.nofuri .txt{line-height:1.9}
-.pic{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:16px;border:1px solid var(--line);margin:8px 0 4px;background:var(--pale)}
-.acts{display:flex;align-items:center;gap:4px;margin:2px 0 6px -10px}
-.hb{border:0;background:transparent;display:inline-flex;align-items:center;gap:6px;padding:8px 10px;min-height:44px;border-radius:99px;color:var(--sub);font-size:14px}
-.hb svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2}
-.hb:hover{background:color-mix(in srgb,var(--heart) 12%,transparent);color:var(--heart)}
+main{max-width:520px;margin:auto}
+.stories{display:flex;gap:14px;overflow-x:auto;padding:12px 16px 10px;border-bottom:1px solid var(--line);scrollbar-width:none}
+.stories::-webkit-scrollbar{display:none}
+.sto{flex:none;width:68px;text-align:center;font-size:11px;line-height:1.3;color:var(--ink)}
+.sto i{display:block;width:64px;height:64px;margin:0 auto 4px;border-radius:50%;padding:3px;background:var(--ring)}
+.sto.seen i{background:var(--line)}
+.sto i b{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;border:3px solid var(--bg);background:var(--c,var(--pale)) center/cover;font-size:26px;font-style:normal}
+.sto span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.post{border-bottom:1px solid var(--line);padding-bottom:8px}
+.ph{display:flex;align-items:center;gap:10px;padding:10px 16px}
+.av{width:36px;height:36px;border-radius:50%;padding:2px;background:var(--ring);flex:none}
+.av b{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;border:2px solid var(--bg);background:var(--c);font-size:17px}
+.ph p{margin:0;line-height:1.25;flex:1}
+.ph p b{display:block;font:700 15px "Zen Maru Gothic",sans-serif}
+.ph p span{font-size:12px;color:var(--sub)}
+.nb{background:var(--red);color:var(--bg);font:700 10px/1 "BIZ UDPGothic",sans-serif;padding:4px 6px;border-radius:4px}
+
+.car{position:relative}
+.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.track::-webkit-scrollbar{display:none}
+.sl{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;min-height:min(125vw,650px);display:flex;flex-direction:column;background:var(--c);position:relative}
+.sl img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;flex:none}
+.sl .txt{flex:1;display:flex;flex-direction:column;justify-content:center;padding:18px 22px 26px;background:var(--bg);color:var(--ink)}
+.sl.tx .txt{margin:14px;border-radius:18px;box-shadow:0 1px 0 #0001}
+.sl.cv .txt{justify-content:flex-start}
+.sl .em{position:absolute;right:14px;bottom:10px;font-size:34px;opacity:.35;pointer-events:none}
+.txt{font-size:var(--fs,21px);line-height:2.15;word-break:keep-all;overflow-wrap:anywhere}
+.txt p{margin:0 0 .25em}
+.nofuri .txt{line-height:1.85}
+.cnt{position:absolute;top:10px;right:10px;background:#000a;color:#fff;font-size:12px;padding:3px 9px;border-radius:99px;pointer-events:none}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;background:#fffd;color:#14262c;box-shadow:0 1px 4px #0003;font-size:18px;line-height:1;display:none}
+.nav.p{left:8px}.nav.n{right:8px}
+@media (hover:hover){.car:hover .nav:not([disabled]){display:block}}
+.big{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.big svg{width:110px;height:110px;fill:var(--heart);stroke:#fff;stroke-width:1.2;filter:drop-shadow(0 4px 14px #0006);animation:bh .8s ease forwards}
+@keyframes bh{0%{transform:scale(0);opacity:0}15%{transform:scale(1.2);opacity:1}30%{transform:scale(.95)}45%,80%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+
+.acts{display:flex;align-items:center;gap:2px;padding:4px 8px 0}
+.hb{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;color:var(--ink)}
+.hb svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.9}
 .hb[aria-pressed=true]{color:var(--heart)}.hb[aria-pressed=true] svg{fill:currentColor}
 .hb.pop svg{animation:pop .35s ease}
-@keyframes pop{40%{transform:scale(1.35)}}
-.pg{margin-left:auto;color:var(--sub);font-size:13px}
-
-.end{padding:18px 16px 22px;border-top:1px solid var(--line);background:var(--pale)}
-.end h3{font:900 18px "Zen Maru Gothic",sans-serif;margin:0 0 4px}
-.end p{margin:4px 0;color:var(--sub);font-size:14px}
-.end details{margin-top:10px}.end summary{cursor:pointer;font-weight:700}
-.opt{display:block;width:100%;text-align:left;margin-top:8px;padding:9px 14px;min-height:44px;border-radius:8px;border:2px solid var(--line);background:var(--bg)}
-.opt.ok{border-color:#2c8a4b;box-shadow:inset 0 0 0 1px #2c8a4b}.opt.ng{border-color:var(--red);opacity:.75}.q{margin-top:12px;line-height:2}
-.src{font-size:13px}.src a{color:var(--link);overflow-wrap:anywhere}
-.sep{padding:28px 16px;text-align:center;color:var(--sub);border-top:1px solid var(--line)}
+@keyframes pop{40%{transform:scale(1.3)}}
+.dots{flex:1;display:flex;justify-content:center;gap:4px;margin-right:44px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--link)}
+.meta{padding:0 16px;font-size:14px;line-height:1.6}
+.meta .hc{font-weight:700}
+.meta .tag{color:var(--link)}
+.meta details{margin-top:4px;color:var(--sub)}
+.meta summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.opt{display:block;width:100%;text-align:left;margin-top:8px;padding:9px 14px;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.opt.ok{border-color:#2c8a4b;box-shadow:inset 0 0 0 1px #2c8a4b}.opt.ng{border-color:var(--red);opacity:.75}.q{margin-top:10px;line-height:2;color:var(--ink)}
+.src a{color:var(--link);overflow-wrap:anywhere}
+.sep{padding:28px 16px;text-align:center;color:var(--sub);border-bottom:1px solid var(--line)}
 .sep b{display:block;font:900 18px "Zen Maru Gothic",sans-serif;color:var(--ink)}
 #more{height:1px}
 .load{padding:40px 16px;text-align:center;color:var(--sub)}
 
 .t{cursor:pointer;border-radius:4px}.t:hover,.t.on{background:var(--pale)}.t.on{box-shadow:inset 0 -2px var(--red)}.nw{border-bottom:3px double var(--red)}
 rt{font-size:.5em;color:var(--sub);user-select:none}.nofuri rt{display:none}
+
+.tabs{position:fixed;inset:auto 0 0 0;z-index:7;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs div{max-width:520px;margin:auto;display:flex}
+.tabs a,.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:56px;font-size:11px;text-decoration:none;color:var(--sub)}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.tabs [aria-current=page]{color:var(--ink)}.tabs [aria-current=page] svg{stroke-width:2.6}
+
 #hint{position:fixed;inset:auto 0 0 0;background:var(--bg);border-top:4px solid var(--sea);box-shadow:0 -4px 18px #0003;padding:14px 16px max(16px,env(safe-area-inset-bottom));z-index:9;max-height:48vh;overflow:auto}
-#hint>div{max-width:600px;margin:auto}#hint strong{font:700 24px "Zen Maru Gothic",sans-serif;margin-right:10px}#hint p{margin:4px 0}
-#hint .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}#hint button{min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--link);background:transparent;color:var(--link);font-weight:700}
+#hint>div{max-width:520px;margin:auto}#hint strong{font:700 24px "Zen Maru Gothic",sans-serif;margin-right:10px}#hint p{margin:4px 0}
+#hint .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}#hint button{min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--link);color:var(--link);font-weight:700}
 .kj{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.kj div{background:var(--pale);border-radius:8px;padding:6px 12px;font-size:14px;line-height:1.5}.kj b{font-size:22px;margin-right:6px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;z-index:8;max-width:calc(100% - 32px)}
-@media(max-width:600px){.top h1 small{display:none}main{border-inline:0}.post{grid-template-columns:40px minmax(0,1fr);gap:0 10px}.av{width:40px;height:40px;font-size:22px}.post .rail{left:35px;top:58px}}
+.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;z-index:8;max-width:calc(100% - 32px)}
+@media(min-width:560px){main{border-inline:1px solid var(--line)}}
 </style></head><body>
-<header class="top"><div><h1>にほんご<small> Easy Reading</small></h1><button id="furi" aria-pressed="true">ふりがな</button><a href="shelf.html#home">Library</a></div></header>
+<header class="top"><div><h1>にほんご<small>Easy Reading</small></h1><button class="ib" id="furi" aria-pressed="true" aria-label="Furigana">ふりがな</button></div></header>
 <main id="feed" aria-live="polite"><p class="load">Loading…</p></main>
+<nav class="tabs" aria-label="Menu"><div>
+ <a href="./" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+ <a href="shelf.html#home"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 4.5l3.8 1-3.9 14.5-3.8-1z"/></svg>Library</a>
+ <a href="shelf.html#words"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>My words</a>
+ <a href="shelf.html#guide"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>Help</a>
+</div></nav>
 <div id="hint" role="status" hidden></div>
 <script src="config.js"></script>
 <script src="img/index.js"></script>
@@ -80,9 +117,9 @@ if(location.hash.length>1){location.replace('shelf.html'+location.hash)}
 const $=s=>document.querySelector(s),feed=$('#feed'),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const CF=window.MINATO||{},live=!!CF.gas;
 const GE={ニュース:'News',動物:'Animals',食べもの:'Food',スポーツ:'Sports',町の話:'Town life',ふしぎな話:'Strange',冒険:'Adventure',心あたたまる話:'Heartwarming',仕事の話:'Work',季節の話:'Seasons',SF:'Sci-fi',ユーモア:'Funny',こわい話:'Scary',物語:'Story',推理:'Mystery',異世界:'Fantasy',本当の話:'True facts',家族の話:'Family',文化:'Culture',なぞなぞ:'Riddle'};
-const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8.1 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.6 0 5.7 3.6 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>';
+const HP='<path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8.1 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.6 0 5.7 3.6 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/>',HEART=`<svg viewBox="0 0 24 24" aria-hidden="true">${HP}</svg>`;
 
-// 記録は本だな版と同じ場所に入れる（読んだ話・保存した単語・ふりがな・文字の大きさ）
+// 記録は本だな版と同じ場所（読んだ話・保存した単語・ふりがな・文字の大きさ）
 let st={done:{},words:[],fs:20,furi:{},fb:{},hearts:{}};
 try{st={...st,...JSON.parse(localStorage.getItem('minato1')||'{}')}}catch(e){}
 st.hearts=st.hearts||{};st.fb=st.fb||{};
@@ -97,74 +134,95 @@ const len=p=>p.reduce((a,t)=>a+t[0].reduce((b,x)=>b+x[0].length,0),0);
 const IMGS=new Set(window.IMGS||[]);
 const api=async(f,b)=>{const r=await fetch(CF.gas,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({f,...b})});if(!r.ok)throw Error(r.status);const j=await r.json();if(j&&j.error)throw Error(j.error);return j};
 const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2600)};
+const hue=s=>[...s.t].reduce((h,c)=>h+c.charCodeAt(0),0)%360,col=s=>`hsl(${hue(s)} 50% 88%)`;
 
-// 話を「投稿」に分ける。段落を足していき、50字をこえたら次の投稿へ。
+// 話を「投稿（カード）」に分ける。段落を足していき、50字をこえたら次へ。
 // この分け方を変えると、ハートの番号（card）がずれるので変えないこと
 function posts(s){const o=[];let cur=[],n=0;for(const p of s.p){cur.push(p);n+=len(p);if(n>=50){o.push(cur);cur=[];n=0}}
   if(cur.length){if(o.length&&n<20)o[o.length-1].push(...cur);else o.push(cur)}return o}
-// 挿し絵：1枚目（img/<id>.webp）は最初の投稿に。<id>-2, <id>-3 … があれば、話の中に均等に置く
+// 挿し絵：1枚目（img/<id>.webp）は表紙に。<id>-2, <id>-3 … があれば、途中のカードに均等に置く
 function pics(s,P){const k=id(s),m={};if(IMGS.has(k))m[0]=k;const ex=[];for(let j=2;IMGS.has(`${k}-${j}`);j++)ex.push(`${k}-${j}`);
   ex.forEach((x,i)=>{let at=Math.round((i+1)*P/(ex.length+1));while(m[at]&&at<P-1)at++;if(!m[at])m[at]=x});return m}
 
-// 並び：まだ読んでいない新作 → まだ読んでいない書庫 → 読んだ話。同じ組の中は人気順（ハートと星）
+// 並び：まだ読んでいない新作 → まだ読んでいない書庫 → 読んだ話。同じ組の中は人気順（ハートと星）に少しだけランダム
 const pop=k=>{const a=SS[k]||{};if(+a.seen)return(+a.likes+1)/(+a.seen+3);const n=+a.n||0;return(((+a.avg||0)*n+6)/(n+2)-1)/6};
-let D,Q=[],qi=0,round=0;
+let D,Q=[],qi=0;
 function order(){const S=D.S.filter(s=>s.g==='k'),g=s=>st.done[id(s)]?2:s.st==='new'?0:1;
   return S.map(s=>[s,g(s),pop(id(s))+Math.random()*.08]).sort((a,b)=>a[1]-b[1]||b[2]-a[2]).map(x=>x[0])}
 
+function stories(){const N=D.S.filter(s=>s.g==='k'&&s.st==='new').sort((a,b)=>(!!st.done[id(a)])-(!!st.done[id(b)]));
+  if(!N.length)return'';
+  return `<div class="stories" role="list" aria-label="New this week">${N.map(s=>{const k=id(s);return `<button class="sto${st.done[k]?' seen':''}" role="listitem" data-jump="${k}"><i><b style="--c:${col(s)}${IMGS.has(k)?`;background-image:url(img/${k}.webp)`:''}">${IMGS.has(k)?'':s.ic||'📖'}</b></i><span>${esc(s.t)}</span></button>`}).join('')}</div>`}
+
+const hcount=k=>{const a=SS[k]||{};return(+a.hearts||0)};
 function render(s){
-  const k=id(s),P=posts(s),M=pics(s,P),hs=new Set(st.hearts[k]||[]),c=`hsl(${[...s.t].reduce((h,c)=>h+c.charCodeAt(0),0)%360} 45% 86%)`;
-  const box=document.createElement('section');box.className='story';box.dataset.k=k;box.dataset.t0='';
-  box.innerHTML=P.map((ps,i)=>`<article class="post${i?' cont':''}${i===P.length-1?' last':''}" style="--c:${c}" data-i="${i}">
-    <span class="rail" aria-hidden="true"></span><div class="av" aria-hidden="true">${s.ic||'📖'}</div>
-    <div class="who"><b>${esc(s.t)}</b><span>${esc(GE[s.s]||s.s)}${st.done[k]?' · ✓ Read':''}</span>${s.st==='new'?'<em class="nb">NEW</em>':''}</div>
-    <div>${M[i]?`<img class="pic" src="img/${M[i]}.webp" alt="" loading="lazy" width="960" height="540">`:''}<div class="txt">${ps.map(p=>`<p>${tx(p)}</p>`).join('')}</div>
-    <div class="acts"><button class="hb" data-h="${i}" aria-pressed="${hs.has(i)}" aria-label="I like this part">${HEART}</button><span class="pg">${i+1} / ${P.length}</span></div></div></article>`).join('')+
-  `<div class="end"><h3>おわり · The End</h3><p>Tap ♡ on the parts you liked. Your hearts choose next week's stories.</p>
+  const k=id(s),P=posts(s),M=pics(s,P),hs=new Set(st.hearts[k]||[]),c=col(s),em=s.ic||'📖';
+  const box=document.createElement('article');box.className='post';box.dataset.k=k;box.dataset.i='0';box.style.setProperty('--c',c);
+  const hc=hcount(k),mine=(st.hearts[k]||[]).length;
+  box.innerHTML=`<header class="ph"><span class="av"><b>${em}</b></span><p><b>${esc(s.t)}</b><span>${esc(GE[s.s]||s.s)} · ${s.c} characters${st.done[k]?' · ✓ Read':''}</span></p>${s.st==='new'?'<em class="nb">NEW</em>':''}</header>
+  <div class="car"><div class="track" tabindex="0" aria-label="${esc(s.t)}: swipe for more">${P.map((ps,i)=>`<section class="sl ${i===0?'cv':'tx'}" data-i="${i}" aria-label="${i+1} / ${P.length}">${M[i]?`<img src="img/${M[i]}.webp" alt="" loading="lazy" width="960" height="540">`:i===0?`<div style="aspect-ratio:16/9;display:grid;place-items:center;font-size:72px">${em}</div>`:''}<div class="txt">${ps.map(p=>`<p>${tx(p)}</p>`).join('')}</div>${i&&!M[i]?`<span class="em" aria-hidden="true">${em}</span>`:''}</section>`).join('')}</div>
+   <span class="cnt">1 / ${P.length}</span><button class="nav p" aria-label="Previous" disabled>‹</button><button class="nav n" aria-label="Next"${P.length<2?' disabled':''}>›</button></div>
+  <div class="acts"><button class="hb" aria-pressed="${hs.has(0)}" aria-label="I like this part">${HEART}</button><div class="dots" aria-hidden="true">${P.length>1?P.map((_,i)=>`<i${i?'':' class="on"'}></i>`).join(''):''}</div></div>
+  <div class="meta"><div class="hc" data-hc="${hc-mine}">${hc?`♥ ${hc}`:'Be the first to ♥'}</div>
+   <div><b>${esc(s.t)}</b> <span class="tag">#${esc((GE[s.s]||s.s).replace(/\s/g,''))}</span>${s.st==='new'?' <span class="tag">#NewThisWeek</span>':''}</div>
    <details><summary>Quick quiz (optional)</summary>${s.q.map((q,i)=>`<div class="q">${tx(q[0])}${q[1].map((o,j)=>[o,j]).sort((a,b)=>(a[1]*7+i*2+s.c)%3-(b[1]*7+i*2+s.c)%3).map(([o,j])=>`<button class="opt" data-a="${j}">${rb(o.flatMap(t=>t[0]))}</button>`).join('')}</div>`).join('')}</details>
    ${s.src?`<details class="src"><summary>Sources</summary><ul>${s.src.map(x=>`<li><a href="${esc(x[1])}" target="_blank" rel="noopener">${esc(x[0])}</a></li>`).join('')}</ul></details>`:''}</div>`;
+  const tr=box.querySelector('.track'),n=P.length;
+  const set=i=>{if(i===+box.dataset.i)return;box.dataset.i=i;box.querySelector('.cnt').textContent=`${i+1} / ${n}`;box.querySelectorAll('.dots i').forEach((d,j)=>d.classList.toggle('on',j===i));
+    const h=box.querySelector('.hb');h.setAttribute('aria-pressed',new Set(st.hearts[k]||[]).has(i));box.querySelector('.nav.p').disabled=i===0;box.querySelector('.nav.n').disabled=i===n-1;seen(box,i)};
+  tr.addEventListener('scroll',()=>set(Math.max(0,Math.min(n-1,Math.round(tr.scrollLeft/tr.clientWidth)))),{passive:true});
+  const go=d=>tr.scrollTo({left:(+box.dataset.i+d)*tr.clientWidth,behavior:'smooth'});
+  box.querySelector('.nav.p').onclick=()=>go(-1);box.querySelector('.nav.n').onclick=()=>go(1);
+  tr.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();go(1)}if(e.key==='ArrowLeft'){e.preventDefault();go(-1)}});
   return box}
 
-function more(){if(!Q.length)return;
-  if(qi>=Q.length){qi=0;round++;Q=order();const d=document.createElement('div');d.className='sep';d.innerHTML='<b>You have seen every story.</b>Here they come again. New stories arrive every Monday.';$('#more').before(d)}
-  const box=render(Q[qi++]);$('#more').before(box);
-  box.querySelectorAll('.post').forEach(p=>seenIO.observe(p));endIO.observe(box.querySelector('.end'))}
-
-// 最初の投稿が見えたら「見た」、最後まで来たら「読んだ」
+// 見た記録：投稿が1.5秒以上画面にあったら「見た」（cards＝何枚目までめくったか）。最後のカードまで来て、読む時間があれば「読んだ」
+const info={};
+function seen(box,i){const k=box.dataset.k,x=info[k]=info[k]||{t0:Date.now(),max:0};x.max=Math.max(x.max,i+1);
+  if(x.on)view(k,x.max);
+  const s=D.S.find(z=>id(z)===k),n=box.querySelectorAll('.sl').length;
+  if(i===n-1&&!x.done){const secs=Math.round((Date.now()-x.t0)/1000),ok=secs>=s.c*.075;x.done=1;if(ok){st.done[k]=1;save()}
+    if(live&&st.cls&&ok)api('read',{p_uid:st.cls.uid,p_story:k,p_chars:s.c,p_fun:null,p_diff:null,p_quit:false,p_secs:secs,p_done:true}).catch(()=>{})}}
 const sent={};
-const seenIO=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const b=e.target.closest('.story'),k=b.dataset.k,i=+e.target.dataset.i;
-  if(!b.dataset.t0)b.dataset.t0=Date.now();b.dataset.max=Math.max(+b.dataset.max||0,i+1);seenIO.unobserve(e.target)}},{threshold:.6});
-const endIO=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;endIO.unobserve(e.target);
-  const b=e.target.closest('.story'),k=b.dataset.k,s=D.S.find(x=>id(x)===k),secs=Math.round((Date.now()-(+b.dataset.t0||Date.now()))/1000);
-  const ok=secs>=s.c*.075;if(ok){st.done[k]=1;save()}view(k,+b.dataset.max||0);
-  if(live&&st.cls&&ok){api('read',{p_uid:st.cls.uid,p_story:k,p_chars:s.c,p_fun:null,p_diff:null,p_quit:false,p_secs:secs,p_done:ok}).catch(()=>{})}}},{threshold:.3});
-function view(k,cards){if(!live||sent[k]===cards)return;sent[k]=cards;api('view',{p_dev:st.dev,p_story:k,p_cards:cards}).catch(()=>{})}
-const moreIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){more();more()}},{rootMargin:'1200px 0px'});
+function view(k,cards){if(!live||sent[k]>=cards)return;sent[k]=cards;api('view',{p_dev:st.dev,p_story:k,p_cards:cards}).catch(()=>{})}
+const timers={};
+const postIO=new IntersectionObserver(es=>{for(const e of es){const b=e.target,k=b.dataset.k;
+  if(e.isIntersecting){if(!info[k])seen(b,0);timers[k]=setTimeout(()=>{info[k].on=1;view(k,info[k].max)},1500)}else clearTimeout(timers[k])}},{threshold:.35});
+
+function more(){if(!Q.length)return;
+  if(qi>=Q.length){qi=0;Q=order();const d=document.createElement('div');d.className='sep';d.innerHTML='<b>You have seen every story.</b>Here they come again. New stories arrive every Monday.';$('#more').before(d)}
+  const box=render(Q[qi++]);$('#more').before(box);postIO.observe(box)}
+const moreIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){more();more()}},{rootMargin:'1400px 0px'});
 
 let warned=0;
-function heart(b){const k=b.closest('.story').dataset.k,i=+b.dataset.h,a=new Set(st.hearts[k]||[]),on=!a.has(i);
-  on?a.add(i):a.delete(i);st.hearts[k]=[...a].sort((x,y)=>x-y);if(!st.hearts[k].length)delete st.hearts[k];save();
-  b.setAttribute('aria-pressed',on);b.classList.remove('pop');if(on){void b.offsetWidth;b.classList.add('pop')}
-  if(live)api('heart',{p_dev:st.dev,p_story:k,p_card:i,p_on:on}).catch(e=>{if(!warned++)toast(String(e.message)==='unknown'?'Hearts are saved on this device for now.':'Could not send your heart. It is saved on this device.')})}
+function heart(box,force){const k=box.dataset.k,i=+box.dataset.i,a=new Set(st.hearts[k]||[]);if(force&&a.has(i))return big(box);
+  const on=!a.has(i);on?a.add(i):a.delete(i);st.hearts[k]=[...a].sort((x,y)=>x-y);if(!st.hearts[k].length)delete st.hearts[k];save();
+  const b=box.querySelector('.hb');b.setAttribute('aria-pressed',on);b.classList.remove('pop');if(on){void b.offsetWidth;b.classList.add('pop');big(box)}
+  const hc=box.querySelector('.hc'),tot=+hc.dataset.hc+(st.hearts[k]||[]).length;hc.textContent=tot?`♥ ${tot}`:'Be the first to ♥';
+  if(live)api('heart',{p_dev:st.dev,p_story:k,p_card:i,p_on:on}).catch(e=>{if(!warned++)toast('Could not send your heart. It is saved on this device.')})}
+function big(box){const c=box.querySelector('.car');c.querySelector('.big')?.remove();const d=document.createElement('div');d.className='big';d.innerHTML=HEART;c.append(d);setTimeout(()=>d.remove(),850)}
 
 function hint(el){document.querySelectorAll('.t.on').forEach(x=>x.classList.remove('on'));const H=$('#hint');if(!el){H.hidden=true;return}
   el.classList.add('on');const i=+el.dataset.d,d=D.D[i],ks=[...new Set([...d[0]])].filter(c=>D.K[c]);
   H.innerHTML=`<div><strong>${esc(d[0])}</strong>${d[1]!==d[0]&&/[一-龯]/.test(d[0])?esc(d[1]):''}<p>${esc(d[2])}</p>${ks.length?`<div class="kj">${ks.map(c=>`<div><b>${c}</b>${esc(D.K[c][0])}<br>${esc([D.K[c][1],D.K[c][2]].filter(Boolean).join('　'))}</div>`).join('')}</div>`:''}<div class="row"><button id="aw">${st.words.includes(i)?'Saved':'Save word'}</button><button id="ch">Close</button></div></div>`;
-  H.hidden=false;$('#ch').onclick=()=>hint();$('#aw').onclick=e=>{if(!st.words.includes(i)){st.words.push(i);if(live&&st.cls)api('word',{p_uid:st.cls.uid,p_word:d[0].trim()}).catch(()=>{})}save();e.target.textContent='Saved'};
-  const r=el.getBoundingClientRect(),o=r.bottom-H.getBoundingClientRect().top+16;if(o>0)scrollBy(0,o)}
+  H.hidden=false;$('#ch').onclick=()=>hint();$('#aw').onclick=e=>{if(!st.words.includes(i)){st.words.push(i);if(live&&st.cls)api('word',{p_uid:st.cls.uid,p_word:d[0].trim()}).catch(()=>{})}save();e.target.textContent='Saved'}}
 
-document.addEventListener('click',e=>{const t=e.target.closest('.t'),h=e.target.closest('.hb'),o=e.target.closest('.opt');
-  if(h)return heart(h);
+document.addEventListener('click',e=>{const t=e.target.closest('.t'),h=e.target.closest('.hb'),o=e.target.closest('.opt'),j=e.target.closest('[data-jump]');
+  if(h)return heart(h.closest('.post'));
+  if(j){let b=document.querySelector(`.post[data-k="${j.dataset.jump}"]`);if(!b){const s=D.S.find(x=>id(x)===j.dataset.jump);b=render(s);$('.stories').after(b);postIO.observe(b)}b.scrollIntoView({behavior:'smooth',block:'start'});return}
   if(o){const q=o.closest('.q');if(q.querySelector('.ok'))return;o.classList.add(o.dataset.a==='0'?'ok':'ng');o.append(o.dataset.a==='0'?'　○ Correct':'　× Try again');return}
   if(t)return t.classList.contains('on')?hint():hint(t);if(!e.target.closest('#hint'))hint()});
-document.addEventListener('dblclick',e=>{const p=e.target.closest('.post');if(!p||e.target.closest('.t,button'))return;const b=p.querySelector('.hb');if(b.getAttribute('aria-pressed')!=='true')heart(b)});
+// ダブルタップでハート（語の上は除く）
+let lastTap=0;
+document.addEventListener('pointerup',e=>{const sl=e.target.closest('.sl');if(!sl||e.target.closest('.t'))return;const now=Date.now();if(now-lastTap<320){heart(sl.closest('.post'),true);lastTap=0}else lastTap=now});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('t')){e.preventDefault();hint(e.target)}if(e.key==='Escape')hint()});
 const F=()=>{const f=st.furi.k??true;document.body.classList.toggle('nofuri',!f);$('#furi').setAttribute('aria-pressed',f)};
 $('#furi').onclick=()=>{st.furi.k=!(st.furi.k??true);save();F()};F();
 document.documentElement.style.setProperty('--fs',Math.max(18,(st.fs||20)+1)+'px');
 
-fetch('data.json').then(r=>r.json()).then(d=>{D=d;Q=order();feed.innerHTML='<div id="more"></div>';moreIO.observe($('#more'));more();more();
-  if(live)api('stats',{}).then(a=>{const o={};for(const x of a)o[x.story]=x;SS=o;try{localStorage.setItem('minato1s',JSON.stringify(SS))}catch(e){}}).catch(()=>{})})
+fetch('data.json').then(r=>r.json()).then(d=>{D=d;Q=order();feed.innerHTML=stories()+'<div id="more"></div>';moreIO.observe($('#more'));more();more();
+  if(live)api('stats',{}).then(a=>{const o={};for(const x of a)o[x.story]=x;SS=o;try{localStorage.setItem('minato1s',JSON.stringify(SS))}catch(e){}
+    document.querySelectorAll('.post').forEach(b=>{const k=b.dataset.k,hc=b.querySelector('.hc'),mine=(st.hearts[k]||[]).length,tot=Math.max(hcount(k),mine);hc.dataset.hc=tot-mine;hc.textContent=tot?`♥ ${tot}`:'Be the first to ♥'})}).catch(()=>{})})
   .catch(()=>{feed.innerHTML='<p class="load">Could not load the stories. Please open this page again.</p>'});
 }
 </script></body></html>

@@ -97,9 +97,12 @@ rt{font-size:.5em;color:var(--sub);user-select:none}.nofuri rt{display:none}
 #hint .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}#hint button{min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--link);color:var(--link);font-weight:700}
 .kj{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.kj div{background:var(--pale);border-radius:8px;padding:6px 12px;font-size:14px;line-height:1.5}.kj b{font-size:22px;margin-right:6px}
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;z-index:8;max-width:calc(100% - 32px)}
+#consent{position:fixed;inset:auto 0 0 0;z-index:10;background:var(--bg);border-top:4px solid var(--sea);box-shadow:0 -4px 18px #0003;padding:16px 16px max(18px,env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
+#consent>div{max-width:520px;margin:auto}#consent h2{font-size:19px;margin:0 0 6px}#consent p{margin:6px 0;font-size:15px;line-height:1.6}#consent .ja{color:var(--sub);font-size:14px}
+#consent .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}#consent button{min-height:44px;padding:8px 18px;border-radius:8px;border:2px solid var(--link);color:var(--link);font-weight:700}#consent button.yes{background:var(--link);color:var(--bg)}
 @media(min-width:560px){main{border-inline:1px solid var(--line)}}
 </style></head><body>
-<header class="top"><div><h1>にほんご<small>Easy Reading</small></h1><button class="ib" id="furi" aria-pressed="true" aria-label="Furigana">ふりがな</button></div></header>
+<header class="top"><div><h1>にほんご<small>Easy Reading</small></h1><button class="ib" id="furi" aria-pressed="true" aria-label="Furigana">ふりがな</button><button class="ib" id="resb" hidden>Research</button></div></header>
 <main id="feed" aria-live="polite"><p class="load">Loading…</p></main>
 <nav class="tabs" aria-label="Menu"><div>
  <a href="./" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
@@ -108,6 +111,7 @@ rt{font-size:.5em;color:var(--sub);user-select:none}.nofuri rt{display:none}
  <a href="shelf.html#guide"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>Help</a>
 </div></nav>
 <div id="hint" role="status" hidden></div>
+<div id="consent" role="dialog" aria-labelledby="cnh" hidden></div>
 <script src="config.js"></script>
 <script src="img/index.js"></script>
 <script>
@@ -134,6 +138,28 @@ const len=p=>p.reduce((a,t)=>a+t[0].reduce((b,x)=>b+x[0].length,0),0);
 const IMGS=new Set(window.IMGS||[]);
 const api=async(f,b)=>{const r=await fetch(CF.gas,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({f,...b})});if(!r.ok)throw Error(r.status);const j=await r.json();if(j&&j.error)throw Error(j.error);return j};
 const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2600)};
+// 研究への同意と、訪問ごとの記録（config.js の research に版の名前があるときだけ動く。同意した人だけ送る）
+const RV=live&&CF.research?String(CF.research):'',agreed=()=>!!(RV&&st.consent&&st.consent.v===RV&&st.consent.ok);
+function askConsent(){const c=$('#consent');
+  c.innerHTML=`<div><h2 id="cnh">Can we use your reading data for research?</h2>
+   <p>We want to learn how people read on this site. If you agree, we record <b>how long you read, how many cards you see, which stories you read, and where you stop</b>, together with your hearts and stars. We do <b>not</b> record your name. Your answer does <b>not</b> change your grade, and your teacher will not check who agreed. You can change your answer at any time with the “Research” button at the top.</p>
+   <p class="ja" lang="ja">この サイトの 読み方の 研究に、あなたの 記録を 使っても いいですか。名前は 記録しません。成績には 関係ありません。上の「Research」ボタンで いつでも 変えられます。</p>
+   <p><a href="consent.html" target="_blank" rel="noopener">Read the full explanation / くわしい 説明</a></p>
+   <div class="row"><button class="yes" data-ok="1">Yes, I agree / はい</button><button data-ok="0">No, thank you / いいえ</button></div>${st.consent&&st.consent.v===RV?`<p class="ja">Your answer now: ${st.consent.ok?'Yes':'No'}</p>`:''}</div>`;
+  c.hidden=false;c.querySelector('button').focus();
+  c.onclick=e=>{const b=e.target.closest('[data-ok]');if(!b)return;const ok=b.dataset.ok==='1';
+    if(agreed()&&!ok)flush(true);st.consent={v:RV,ok,at:Date.now()};save();c.hidden=true;
+    api('consent',{p_dev:st.dev,p_ver:RV,p_ok:ok}).catch(()=>{});if(ok){V.sent='';flush()}toast(ok?'Thank you!':'OK. We will not record your reading.')}}
+if(RV){$('#resb').hidden=false;$('#resb').onclick=askConsent}
+const V={session:(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)),secs:0,cards:new Set(),stories:new Set(),ex:'',ec:0,act:Date.now(),sent:''};
+const touch=()=>{V.act=Date.now()};['scroll','pointerdown','keydown','wheel','touchstart'].forEach(e=>addEventListener(e,touch,{passive:true,capture:true}));
+// 画面が表に出ていて、1分以内に操作があった時間だけを「読んでいた時間」として数える
+setInterval(()=>{if(document.visibilityState==='visible'&&Date.now()-V.act<60000)V.secs+=5},5000);
+function flush(force){if(!agreed())return;const b={p_dev:st.dev,p_ver:RV,p_session:V.session,p_uid:st.cls?st.cls.uid:'',p_secs:V.secs,p_cards:V.cards.size,p_stories:V.stories.size,p_exit_story:V.ex,p_exit_card:V.ec};
+  const key=JSON.stringify(b);if(!force&&key===V.sent)return;V.sent=key;
+  fetch(CF.gas,{method:'POST',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({f:'visit',...b})}).catch(()=>{})}
+setInterval(()=>flush(),60000);
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});addEventListener('pagehide',()=>flush());
 const hue=s=>[...s.t].reduce((h,c)=>h+c.charCodeAt(0),0)%360,col=s=>`hsl(${hue(s)} 50% 88%)`;
 
 // 話を「投稿（カード）」に分ける。段落を足していき、50字をこえたら次へ。
@@ -179,6 +205,7 @@ function render(s){
 // 見た記録：投稿が1.5秒以上画面にあったら「見た」（cards＝何枚目までめくったか）。最後のカードまで来て、読む時間があれば「読んだ」
 const info={};
 function seen(box,i){const k=box.dataset.k,x=info[k]=info[k]||{t0:Date.now(),max:0};x.max=Math.max(x.max,i+1);
+  if(x.on||i>0){V.cards.add(k+':'+i);V.stories.add(k);V.ex=k;V.ec=i}
   if(x.on)view(k,x.max);
   const s=D.S.find(z=>id(z)===k),n=box.querySelectorAll('.sl').length;
   if(i===n-1&&!x.done){const secs=Math.round((Date.now()-x.t0)/1000),ok=secs>=s.c*.075;x.done=1;if(ok){st.done[k]=1;save()}
@@ -187,7 +214,7 @@ const sent={};
 function view(k,cards){if(!live||sent[k]>=cards)return;sent[k]=cards;api('view',{p_dev:st.dev,p_story:k,p_cards:cards}).catch(()=>{})}
 const timers={};
 const postIO=new IntersectionObserver(es=>{for(const e of es){const b=e.target,k=b.dataset.k;
-  if(e.isIntersecting){if(!info[k])seen(b,0);timers[k]=setTimeout(()=>{info[k].on=1;view(k,info[k].max)},1500)}else clearTimeout(timers[k])}},{threshold:.35});
+  if(e.isIntersecting){if(!info[k])seen(b,0);timers[k]=setTimeout(()=>{info[k].on=1;const i=+b.dataset.i;V.cards.add(k+':'+i);V.stories.add(k);V.ex=k;V.ec=i;view(k,info[k].max)},1500)}else clearTimeout(timers[k])}},{threshold:.35});
 
 function more(){if(!Q.length)return;
   if(qi>=Q.length){qi=0;Q=order();const d=document.createElement('div');d.className='sep';d.innerHTML='<b>You have seen every story.</b>Here they come again. New stories arrive every Monday.';$('#more').before(d)}
@@ -221,6 +248,7 @@ $('#furi').onclick=()=>{st.furi.k=!(st.furi.k??true);save();F()};F();
 document.documentElement.style.setProperty('--fs',Math.max(18,(st.fs||20)+1)+'px');
 
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;Q=order();feed.innerHTML=stories()+'<div id="more"></div>';moreIO.observe($('#more'));more();more();
+  if(RV&&!(st.consent&&st.consent.v===RV))setTimeout(askConsent,1500);
   if(live)api('stats',{}).then(a=>{const o={};for(const x of a)o[x.story]=x;SS=o;try{localStorage.setItem('minato1s',JSON.stringify(SS))}catch(e){}
     document.querySelectorAll('.post').forEach(b=>{const k=b.dataset.k,hc=b.querySelector('.hc'),mine=(st.hearts[k]||[]).length,tot=Math.max(hcount(k),mine);hc.dataset.hc=tot-mine;hc.textContent=tot?`♥ ${tot}`:'Be the first to ♥'})}).catch(()=>{})})
   .catch(()=>{feed.innerHTML='<p class="load">Could not load the stories. Please open this page again.</p>'});

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Research explanation</title>
+<!-- 研究の説明文（下書き）。倫理審査で承認された説明文書と同じ内容にしてから、config.js の research を入れる。［ ］の所は承認後に埋める -->
+<style>
+:root{--bg:#fff;--ink:#1d1d1f;--sub:#5b5b60;--line:#dcdce0;--pale:#f2f6f7;--link:#0b5f73}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121214;--ink:#ececef;--sub:#a5a5ad;--line:#35353b;--pale:#1d2224;--link:#7cc7d8}}
+:root[data-theme="dark"]{--bg:#121214;--ink:#ececef;--sub:#a5a5ad;--line:#35353b;--pale:#1d2224;--link:#7cc7d8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:680px;margin:auto;padding:24px 16px 48px}h1{font-size:24px;line-height:1.4}h2{font-size:18px;margin-top:28px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.ja{color:var(--sub);font-size:15px}a{color:var(--link)}code{background:var(--pale);padding:2px 6px;border-radius:4px;word-break:break-all}.box{background:var(--pale);border-radius:10px;padding:12px 16px}
+</style></head><body><main>
+<h1>Research on reading in “Nihongo Easy Reading”<br><span class="ja" lang="ja">「にほんご Easy Reading」での 読み方の 研究について</span></h1>
+
+<h2>What is this research?</h2>
+<p>We want to learn how learners of Japanese read short stories on this site: how long they read, how often they come back, and which stories they like. The results will help us make better reading materials and will be presented at academic conferences.</p>
+<p class="ja" lang="ja">この サイトで、学習者が どれくらい 読むか、どれくらい また 来るか、どの 話が 好きかを しらべます。結果は よい 読み物を 作るために 使い、学会で 発表します。</p>
+
+<h2>What data do we use?</h2>
+<p>Only if you agree, we use: an ID number for this browser (made at random, not your name), the time you spent reading, the number of cards and stories you saw, where you stopped, your hearts and stars, and the time of each visit. If you chose a nickname, it is also linked. We do not collect your name, email address, or location.</p>
+<p class="ja" lang="ja">同意した 人だけ、ブラウザーの ばんごう（名前では ありません）、読んだ 時間、見た カードと 話の 数、やめた ところ、ハートと 星、来た 時間を 使います。名前や メールアドレスは 集めません。</p>
+
+<h2>Is it voluntary?</h2>
+<p>Yes. You can use the site in the same way whether you agree or not. Your answer does not affect your grade, and your teacher will not check who agreed. You can stop at any time with the “Research” button at the top of the page. After you stop, we record nothing more.</p>
+<p class="ja" lang="ja">はい。同意しなくても、サイトは 同じように 使えます。成績には 関係ありません。上の「Research」ボタンで いつでも やめられます。</p>
+
+<h2>Can I ask you to delete my data?</h2>
+<p>Yes. Send us the ID below by [the deadline], and we will delete the data linked to it.</p>
+<div class="box">Your browser ID: <code id="dev">—</code></div>
+
+<h2>How is the data kept?</h2>
+<p>The data is kept in a Google spreadsheet that only the researchers can open, for [period], and then deleted. Results are shown only as numbers for the whole group. Nobody can be identified from them.</p>
+
+<h2>Researchers and contact</h2>
+<p>[Researcher names and affiliations]<br>Contact: [email]</p>
+<p>This research was approved by [ethics committee] (No. [approval number]).</p>
+</main>
+<script>
+try{const s=JSON.parse(localStorage.getItem('minato1')||'{}');if(s.dev)document.getElementById('dev').textContent=s.dev}catch(e){}
+</script>
+</body></html>

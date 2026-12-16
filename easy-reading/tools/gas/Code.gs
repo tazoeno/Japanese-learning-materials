@@ -19,10 +19,12 @@ var SHEETS = {
   comment:  ['id', 'story', 'uid', 'dev', 'nick', 'body', 'hidden', 'at'],
   reaction: ['comment_id', 'dev', 'emoji', 'at'],
   heart:    ['dev', 'story', 'card', 'at'],          // フィード版：気に入った投稿（話の中の何番目か）
-  view:     ['dev', 'story', 'cards', 'at']          // フィード版：その話を最後まで見たブラウザー（cards は見た投稿の数）
+  view:     ['dev', 'story', 'cards', 'at'],         // フィード版：その話を最後まで見たブラウザー（cards は見た投稿の数）
+  consent:  ['dev', 'ver', 'ok', 'at'],              // 研究への同意（押すたびに1行。いちばん新しい行が今の答え）
+  visit:    ['session', 'dev', 'uid', 'ver', 'start', 'last', 'active_secs', 'cards', 'stories', 'exit_story', 'exit_card']  // 同意した人の訪問ごとの記録
 };
 
-var TEXT = { uid: 1, code: 1, name: 1, nick: 1, level: 1, story: 1, word: 1, dev: 1, body: 1, emoji: 1 };
+var TEXT = { session: 1, ver: 1, exit_story: 1, uid: 1, code: 1, name: 1, nick: 1, level: 1, story: 1, word: 1, dev: 1, body: 1, emoji: 1 };
 
 // 最初に1回だけ実行する。クラスの合言葉と名前はここで決める（あとからシートで直してもよい）
 function setup() {
@@ -66,7 +68,7 @@ function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-var WRITES = { join: 1, read: 1, word: 1, rate: 1, comment: 1, uncomment: 1, react: 1, heart: 1, view: 1 };
+var WRITES = { join: 1, read: 1, word: 1, rate: 1, comment: 1, uncomment: 1, react: 1, heart: 1, view: 1, consent: 1, visit: 1 };
 
 // ---------------------------------------------------------------- シートの読み書き
 function T(name) {
@@ -210,6 +212,28 @@ var API = {
     if (b.p_on === false || b.p_on === 'false') { if (r) t.del(r); return 'off'; }
     if (!r) t.add({ dev: dev, story: story, card: card, at: new Date() });
     return 'on';
+  },
+
+  // 研究への同意・取り消し（ok は true / false）。履歴として1行ずつ足す
+  consent: function (b) {
+    var dev = cut(b.p_dev, 64), ver = cut(b.p_ver, 20);
+    if (!dev || !ver) return 'bad';
+    T('consent').add({ dev: dev, ver: ver, ok: b.p_ok === true || b.p_ok === 'true', at: new Date() });
+    return 'ok';
+  },
+
+  // 訪問ごとの記録（同意した人だけ。session ごとに1行を上書きする）
+  visit: function (b) {
+    var dev = cut(b.p_dev, 64), ver = cut(b.p_ver, 20), ses = cut(b.p_session, 40);
+    if (!dev || !ver || !ses) return 'bad';
+    var last = T('consent').rows.filter(function (c) { return c.dev === dev; }).pop();
+    if (!last || !yes(last.ok) || last.ver !== ver) return 'noconsent';
+    var num = function (x, mx) { return Math.max(0, Math.min(mx, Math.floor(Number(x) || 0))); };
+    var o = { session: ses, dev: dev, uid: cut(b.p_uid, 64), ver: ver, last: new Date(), active_secs: num(b.p_secs, 86400),
+      cards: num(b.p_cards, 100000), stories: num(b.p_stories, 10000), exit_story: cut(b.p_exit_story, 60), exit_card: num(b.p_exit_card, 99) };
+    var t = T('visit'), r = t.rows.filter(function (x) { return x.session === ses && x.dev === dev; })[0];
+    if (r) t.put(r, o); else { o.start = new Date(); t.add(o); }
+    return 'ok';
   },
 
   // フィード版で、その話の終わりまで来た（cards は見た投稿の数）

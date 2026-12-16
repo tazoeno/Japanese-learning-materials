@@ -4,7 +4,8 @@
   python3 tools/rotate.py            # 条件を満たせば入れかえる
   python3 tools/rotate.py --dry-run  # 結果を表示するだけ
   python3 tools/rotate.py --force    # 票が少なくても入れかえる
-  python3 tools/rotate.py --catalog  # これまでの話（退場したものも）の一覧。新作のテーマ選びに使う
+  python3 tools/rotate.py --catalog  # これまでの話（退場したものも）の一覧。新作のテーマ選びに使う（星は出さない）
+  python3 tools/rotate.py --catalog --scores  # 同じ一覧に星と状態もつける（人が見る用。新作づくりには使わない）
 
 最後の行に JSON を出す: {"rotated": bool, "need_new": bool, "reason": "..."}
 need_new が true のときだけ、新作10話を作る。
@@ -67,9 +68,20 @@ def text_of(s):
     return ''.join(seg[0] for p in s['p'] for t in p for seg in t[0])
 
 
-def catalog(data):
+def catalog(data, scores=False):
+    """新作づくりのための一覧。ふだんは星も「残った／退場した」も出さない（新作が人気に寄らないように）。
+    scores=True（--catalog --scores）のときだけ、人が見るために星と状態を出す。"""
     retired = json.load(open(RETIRED, encoding='utf-8')) if os.path.exists(RETIRED) else []
     rows = [(s, 'library' if s.get('st') != 'new' else 'this week') for s in data['S'] if s['g'] == 'k'] + [(s, 'retired') for s in retired]
+    from collections import Counter, defaultdict
+    g = Counter(s['s'] for s, _ in rows)
+    if not scores:
+        rows.sort(key=lambda r: (r[0].get('w', ''), str(r[0]['n']).zfill(3)))
+        print('id | ジャンル | 題 | テーマ | 冒頭')
+        for s, _ in rows:
+            print(f"{s['n']} | {s['s']} | {s['t']} | {s.get('th', '')} | {text_of(s)[:60]}")
+        print('\nジャンル別: ' + '、'.join(f"{k} {v}話" for k, v in g.most_common()))
+        return
     try:
         st = stats() or {}
     except Exception:
@@ -78,8 +90,6 @@ def catalog(data):
     for s, state in rows:
         x = st.get(sid(s)) or s.get('fin') or {}
         print(f"{s['n']} | {state} | {s['s']} | {s['t']} | {s.get('th', '')} | {x.get('avg', '-')}({x.get('n', 0)}) | {text_of(s)[:60]}")
-    from collections import Counter, defaultdict
-    g = Counter(s['s'] for s, _ in rows)
     sc = defaultdict(list)
     for s, _ in rows:
         x = st.get(sid(s)) or s.get('fin') or {}
@@ -92,7 +102,7 @@ def main():
     dry, force = '--dry-run' in sys.argv, '--force' in sys.argv
     data = json.load(open(DATA, encoding='utf-8'))
     if '--catalog' in sys.argv:
-        return catalog(data)
+        return catalog(data, '--scores' in sys.argv)
     batch = [s for s in data['S'] if s.get('st') == 'new']
     today = datetime.date.today()
     if not batch:

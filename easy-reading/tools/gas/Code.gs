@@ -9,6 +9,7 @@
 //   4. 出てきた URL（…/exec）を easy-reading/config.js の gas: に入れる
 //
 // 先生がコメントを隠したいときは、comment シートの hidden 列を TRUE にする。
+// 小学生のクラスなど、決まった文だけのコメントにしたいときは、関数「setupPreset」を1回実行する。
 
 var SHEETS = {
   class:    ['code', 'name', 'max_members', 'created_at'],
@@ -35,6 +36,26 @@ function setup() {
   if (!cls.rows.some(function (r) { return r.code === 'nihongo'; })) cls.add({ code: 'nihongo', name: '日本語1A', max_members: 80, created_at: new Date() });
   var first = ss.getSheetByName('シート1') || ss.getSheetByName('Sheet1');
   if (first && ss.getSheets().length > 1 && first.getLastRow() === 0) ss.deleteSheet(first);
+}
+
+// 「決まった文だけ」のコメントにしたいとき（小学生のクラスなど）に1回だけ実行する。
+// preset シートができ、A列の文だけがコメントとして書ける（自由な文は受けつけない。ニックネームも要らない）。
+// 文はシートで足したり直したりしてよい（再デプロイは要らない）。シートを消すか空にすると、ふつうのコメントにもどる。
+function setupPreset() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName('preset') || ss.insertSheet('preset');
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(['text']); sh.setFrozenRows(1);
+    ['I like this story!', 'It\'s funny!', 'It\'s interesting!', 'Wow!', 'It\'s sad.', 'It\'s scary!',
+     'I want to read more!', 'It\'s a little difficult.', 'It\'s easy!', 'Thank you!']
+      .forEach(function (t) { sh.appendRow([t]); });
+  }
+}
+function presets() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('preset');
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues()
+    .map(function (r) { return tr(r[0]); }).filter(function (t) { return t; });
 }
 
 // ---------------------------------------------------------------- 入口
@@ -206,7 +227,21 @@ var API = {
       });
   },
 
+  // 決まった文の一覧（preset シートがないときは空。そのときは自由に書ける）
+  presets: function () { return presets(); },
+
   comment: function (b) {
+    var P = presets();
+    if (P.length) {  // 決まった文だけ。名前なしで、端末ごとに数を制限する
+      var i = Number(b.p_preset), dev = cut(b.p_dev, 64), story = cut(b.p_story, 60);
+      if (!dev || !(i >= 0 && i < P.length && i % 1 === 0)) return 'bad';
+      var pt = T('comment'), psince = Date.now() - 10 * 60e3;
+      if (pt.rows.some(function (c) { return c.dev === dev && c.story === story && c.body === P[i] && !yes(c.hidden); })) return 'dup';
+      if (pt.rows.filter(function (c) { return c.dev === dev && ms(c.at) > psince; }).length >= 5) return 'slow';
+      var pid = pt.rows.reduce(function (mx, c) { return Math.max(mx, Number(c.id) || 0); }, 0) + 1;
+      pt.add({ id: pid, story: story, uid: '', dev: dev, nick: '', body: P[i], hidden: false, at: new Date() });
+      return 'ok';
+    }
     var uid = String(b.p_uid || ''), m = memberOf(uid);
     if (!m) return 'join';
     var body = tr(b.p_body);

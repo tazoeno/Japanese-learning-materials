@@ -229,14 +229,21 @@ const keepSS=()=>{try{localStorage.setItem('minato1s',JSON.stringify(SS))}catch(
 function loadStats(force){if(!live||(!force&&Date.now()-SSt<60000))return Promise.resolve();SSt=Date.now();
   return api('stats',{}).then(a=>{const o={};for(const x of a)o[x.story]=x;const ch=JSON.stringify(o)!==JSON.stringify(SS);SS=o;keepSS();if(ch&&!force&&(!location.hash||location.hash==='#home'))home()}).catch(()=>{})}
 const RX=[['like','👍'],['funny','😂'],['wow','😮'],['heart','❤️']];
+let CPRE;
 async function comments(s){const el=$('#cml'),f=$('#cmf');if(!el)return;let a;
+  if(CPRE===undefined){try{CPRE=await api('presets')}catch(e){}if(!Array.isArray(CPRE))CPRE=[]}
   try{a=await api('comments',{p_story:id(s),p_dev:st.dev})}catch(e){el.innerHTML='<p class="tag">Could not load comments.</p>';return}
   if(!el.isConnected)return;
-  el.innerHTML=a.length?a.map(c=>`<div class="cmt" data-c="${c.id}"><p class="who"><b>${esc(c.nick)}</b> <span class="tag">${new Date(c.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span></p><p>${esc(c.body)}</p><div class="row rx">${RX.map(([k,e])=>`<button data-rx="${k}" aria-pressed="${c.my.includes(k)}" aria-label="${k}">${e}${c.r[k]?' '+c.r[k]:''}</button>`).join('')}${c.mine?'<button class="del" data-del="1">Delete</button>':''}</div></div>`).join(''):'<p class="tag">No comments yet. Write the first one!</p>';
+  el.innerHTML=a.length?a.map(c=>`<div class="cmt" data-c="${c.id}"><p class="who"><b>${esc(c.nick||'A reader')}</b> <span class="tag">${new Date(c.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span></p><p>${esc(c.body)}</p><div class="row rx">${RX.map(([k,e])=>`<button data-rx="${k}" aria-pressed="${c.my.includes(k)}" aria-label="${k}">${e}${c.r[k]?' '+c.r[k]:''}</button>`).join('')}${c.mine?'<button class="del" data-del="1">Delete</button>':''}</div></div>`).join(''):'<p class="tag">No comments yet. Write the first one!</p>';
   el.onclick=async e=>{const b=e.target.closest('button'),c=e.target.closest('.cmt');if(!b||!c)return;
     if(b.dataset.del&&b.dataset.del!=='2'){b.dataset.del='2';b.textContent='Delete? Tap again';return}
     b.disabled=true;try{b.dataset.rx?await api('react',{p_comment:+c.dataset.c,p_dev:st.dev,p_emoji:b.dataset.rx}):await api('uncomment',{p_id:+c.dataset.c,p_dev:st.dev})}catch(x){}
     comments(s);if(b.dataset.del)loadStats(1)};
+  if(CPRE.length){f.innerHTML=`<p class="tag">Choose a message. Tap it to post.</p><div class="row" id="cps">${CPRE.map((t,i)=>`<button data-p="${i}">${esc(t)}</button>`).join('')}</div><p class="tag" id="cmm" role="status"></p>`;
+    $('#cps').onclick=async e=>{const b=e.target.closest('button');if(!b)return;b.disabled=true;let r;
+      try{r=await api('comment',{p_story:id(s),p_dev:st.dev,p_preset:+b.dataset.p})}catch(x){r='net'}
+      if(r==='ok'){loadStats(1);return comments(s)}
+      b.disabled=false;$('#cmm').textContent={dup:'You already posted this message.',slow:'Please wait a few minutes before posting again.'}[r]||'Could not post. Please try again later.'};return}
   f.innerHTML=st.cls?`<label class="tag" for="cmt">Write a comment as <b>${esc(st.cls.nick)}</b> (Japanese or English, up to 300 characters). Be kind. Your teacher can see all comments.</label><textarea id="cmt" maxlength="300" rows="3"></textarea><div class="row"><button class="pri" id="cmp">Post</button><span class="tag" id="cmm" role="status"></span></div>`
     :(CF.code?'<p class="tag">To write a comment, choose a nickname first.</p><button id="cmj">Choose a nickname</button>':'<p class="tag">To write a comment, join your class first. You can react with 👍 😂 😮 ❤️ without joining.</p><button id="cmj">Join my class</button>');
   if(!st.cls){$('#cmj').onclick=()=>{st.back=id(s);save();go('class')};return}

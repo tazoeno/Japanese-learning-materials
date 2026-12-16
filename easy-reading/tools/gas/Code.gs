@@ -17,7 +17,9 @@ var SHEETS = {
   word:     ['uid', 'word', 'at'],
   rating:   ['dev', 'story', 'stars', 'at'],
   comment:  ['id', 'story', 'uid', 'dev', 'nick', 'body', 'hidden', 'at'],
-  reaction: ['comment_id', 'dev', 'emoji', 'at']
+  reaction: ['comment_id', 'dev', 'emoji', 'at'],
+  heart:    ['dev', 'story', 'card', 'at'],          // フィード版：気に入った投稿（話の中の何番目か）
+  view:     ['dev', 'story', 'cards', 'at']          // フィード版：その話を最後まで見たブラウザー（cards は見た投稿の数）
 };
 
 var TEXT = { uid: 1, code: 1, name: 1, nick: 1, level: 1, story: 1, word: 1, dev: 1, body: 1, emoji: 1 };
@@ -25,16 +27,23 @@ var TEXT = { uid: 1, code: 1, name: 1, nick: 1, level: 1, story: 1, word: 1, dev
 // 最初に1回だけ実行する。クラスの合言葉と名前はここで決める（あとからシートで直してもよい）
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  Object.keys(SHEETS).forEach(function (n) {
-    var sh = ss.getSheetByName(n) || ss.insertSheet(n);
-    if (sh.getLastRow() === 0) { sh.appendRow(SHEETS[n]); sh.setFrozenRows(1); }
-    // 文字の列は「書式なしテキスト」にする（ニックネーム「123」が数字に化けないように）
-    SHEETS[n].forEach(function (h, j) { if (TEXT[h]) sh.getRange(1, j + 1, sh.getMaxRows(), 1).setNumberFormat('@'); });
-  });
+  Object.keys(SHEETS).forEach(ensure);
   var cls = T('class');
   if (!cls.rows.some(function (r) { return r.code === 'nihongo'; })) cls.add({ code: 'nihongo', name: '日本語1A', max_members: 80, created_at: new Date() });
   var first = ss.getSheetByName('シート1') || ss.getSheetByName('Sheet1');
   if (first && ss.getSheets().length > 1 && first.getLastRow() === 0) ss.deleteSheet(first);
+}
+
+// シートがなければ作る（あとから足したシートも、setup をやり直さずに使えるように）
+function ensure(n) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(n) || ss.insertSheet(n);
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(SHEETS[n]); sh.setFrozenRows(1);
+    // 文字の列は「書式なしテキスト」にする（ニックネーム「123」が数字に化けないように）
+    SHEETS[n].forEach(function (h, j) { if (TEXT[h]) sh.getRange(1, j + 1, sh.getMaxRows(), 1).setNumberFormat('@'); });
+  }
+  return sh;
 }
 
 // ---------------------------------------------------------------- 入口
@@ -57,11 +66,11 @@ function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-var WRITES = { join: 1, read: 1, word: 1, rate: 1, comment: 1, uncomment: 1, react: 1 };
+var WRITES = { join: 1, read: 1, word: 1, rate: 1, comment: 1, uncomment: 1, react: 1, heart: 1, view: 1 };
 
 // ---------------------------------------------------------------- シートの読み書き
 function T(name) {
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name) || ensure(name);
   var v = sh.getDataRange().getValues(), head = v[0];
   var rows = v.slice(1).map(function (a, i) { var o = { _r: i + 2 }; head.forEach(function (h, j) { o[h] = TEXT[h] ? String(a[j]) : a[j]; }); return o; });
   return {
@@ -175,12 +184,42 @@ var API = {
   },
 
   // 全部の話の 平均・票数・コメント数・読了数（並べかえと毎週の入れかえに使う）
+  // likes / seen はフィード版と本だな版をまとめた数：
+  //   seen  = その話を見た（フィードで最後まで来た、または星を付けた）ブラウザーの数
+  //   likes = そのうち、どこかの投稿にハートを付けた、または星4以上を付けたブラウザーの数
+  //   hearts = ハートの合計（投稿ごとの数は heart シートにある）
   stats: function () {
-    var o = {}, get = function (k) { return o[k] = o[k] || { story: k, s: [], c: 0, reads: 0 }; };
-    T('rating').rows.forEach(function (r) { get(r.story).s.push(Number(r.stars)); });
+    var o = {}, get = function (k) { return o[k] = o[k] || { story: k, s: [], c: 0, reads: 0, seen: {}, likes: {}, hearts: 0 }; };
+    T('rating').rows.forEach(function (r) { var x = get(r.story); x.s.push(Number(r.stars)); x.seen[r.dev] = 1; if (Number(r.stars) >= 4) x.likes[r.dev] = 1; });
     T('comment').rows.forEach(function (r) { var x = get(r.story); if (!yes(r.hidden)) x.c++; });
     T('read').rows.forEach(function (r) { var x = get(r.story); if (yes(r.done)) x.reads++; });
-    return Object.keys(o).map(function (k) { var x = o[k]; return { story: k, avg: x.s.length ? round(avg(x.s), 2) : null, n: x.s.length, c: x.c, reads: x.reads }; });
+    T('view').rows.forEach(function (r) { get(r.story).seen[r.dev] = 1; });
+    T('heart').rows.forEach(function (r) { var x = get(r.story); x.hearts++; x.likes[r.dev] = 1; x.seen[r.dev] = 1; });
+    return Object.keys(o).map(function (k) {
+      var x = o[k];
+      return { story: k, avg: x.s.length ? round(avg(x.s), 2) : null, n: x.s.length, c: x.c, reads: x.reads,
+        seen: Object.keys(x.seen).length, likes: Object.keys(x.likes).length, hearts: x.hearts };
+    });
+  },
+
+  // フィード版のハート（だれでも。ブラウザーごとに1投稿1つ）。p_on が false なら消す
+  heart: function (b) {
+    var t = T('heart'), dev = cut(b.p_dev, 64), story = cut(b.p_story, 60), card = Math.max(0, Math.min(99, Math.floor(Number(b.p_card) || 0)));
+    if (!dev || !story) return 'bad';
+    var r = t.rows.filter(function (x) { return x.dev === dev && x.story === story && Number(x.card) === card; })[0];
+    if (b.p_on === false || b.p_on === 'false') { if (r) t.del(r); return 'off'; }
+    if (!r) t.add({ dev: dev, story: story, card: card, at: new Date() });
+    return 'on';
+  },
+
+  // フィード版で、その話の終わりまで来た（cards は見た投稿の数）
+  view: function (b) {
+    var t = T('view'), dev = cut(b.p_dev, 64), story = cut(b.p_story, 60), cards = Math.max(0, Math.min(99, Math.floor(Number(b.p_cards) || 0)));
+    if (!dev || !story) return 'bad';
+    var r = t.rows.filter(function (x) { return x.dev === dev && x.story === story; })[0];
+    if (r) { if (cards > Number(r.cards || 0)) t.put(r, { cards: cards, at: new Date() }); }
+    else t.add({ dev: dev, story: story, cards: cards, at: new Date() });
+    return 'ok';
   },
 
   // 星（だれでも。ブラウザーごとに1話1票）

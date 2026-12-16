@@ -22,6 +22,7 @@ MIN_DAYS = 6       # 新作を出してから最低6日
 MIN_VOTES = 10     # 今週の10話の星の合計が10票未満なら、もう1週間ようすを見る
 KEEP = 5
 PRIOR_MEAN, PRIOR_N = 3, 2   # ページの並べかえと同じ式
+LIKE_PRIOR = (1, 3)          # 見た人が少ない話は、割合を 1/3 に寄せる
 
 
 def sid(s):
@@ -50,8 +51,16 @@ def stats():
 
 
 def score(x):
+    # フィード版の数（likes / seen）があれば「気に入った人の割合」で並べる。
+    # likes は、ハートを付けた人と星4以上を付けた人を合わせた数（GAS の stats を見る）
+    if 'seen' in x:
+        return (int(x.get('likes') or 0) + LIKE_PRIOR[0]) / (int(x.get('seen') or 0) + LIKE_PRIOR[1])
     n = int(x.get('n') or 0)
-    return ((float(x.get('avg') or 0)) * n + PRIOR_MEAN * PRIOR_N) / (n + PRIOR_N)
+    return (((float(x.get('avg') or 0)) * n + PRIOR_MEAN * PRIOR_N) / (n + PRIOR_N) - 1) / 4
+
+
+def votes_of(x):
+    return int(x.get('seen') if 'seen' in x else x.get('n') or 0)
 
 
 def text_of(s):
@@ -99,21 +108,21 @@ def main():
         return
     st = st or {}
     since = min(datetime.date.fromisoformat(s['since']) for s in batch)
-    votes = sum(int((st.get(sid(s)) or {}).get('n') or 0) for s in batch)
+    votes = sum(votes_of(st.get(sid(s)) or {}) for s in batch)
     days = (today - since).days
-    print(f'今週の新作 {len(batch)}話（{since} から {days}日）、星 {votes}票')
+    print(f'今週の新作 {len(batch)}話（{since} から {days}日）、評価 {votes}人（星を付けた人＋フィードで見た人）')
     if not force and days < MIN_DAYS:
         print(json.dumps({'rotated': False, 'need_new': False, 'reason': f'まだ{days}日目'}, ensure_ascii=False))
         return
     if not force and votes < MIN_VOTES:
-        print(json.dumps({'rotated': False, 'need_new': False, 'reason': f'星が{votes}票で、{MIN_VOTES}票に足りない。もう1週間このまま'}, ensure_ascii=False))
+        print(json.dumps({'rotated': False, 'need_new': False, 'reason': f'評価が{votes}人で、{MIN_VOTES}人に足りない。もう1週間このまま'}, ensure_ascii=False))
         return
-    order = sorted(batch, key=lambda s: (score(st.get(sid(s)) or {}), int((st.get(sid(s)) or {}).get('n') or 0),
+    order = sorted(batch, key=lambda s: (score(st.get(sid(s)) or {}), votes_of(st.get(sid(s)) or {}),
                                          int((st.get(sid(s)) or {}).get('reads') or 0)), reverse=True)
     keep, drop = order[:KEEP], order[KEEP:]
     for i, s in enumerate(order, 1):
         x = st.get(sid(s)) or {}
-        print(f"{i:2}. {'残す' if s in keep else '退場'}  {s['t']}（{s['s']}）★{x.get('avg', '-')} {x.get('n', 0)}票 コメント{x.get('c', 0)} 読了{x.get('reads', 0)}")
+        print(f"{i:2}. {'残す' if s in keep else '退場'}  {s['t']}（{s['s']}）♡{x.get('likes', '-')}/{x.get('seen', '-')}人 ★{x.get('avg', '-')} {x.get('n', 0)}票 コメント{x.get('c', 0)} 読了{x.get('reads', 0)}")
     if dry:
         print(json.dumps({'rotated': False, 'need_new': False, 'reason': 'dry-run'}, ensure_ascii=False))
         return
@@ -122,14 +131,16 @@ def main():
     with open(LOG, 'a', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         if new_log:
-            w.writerow(['date', 'batch', 'story', 'title', 'genre', 'theme', 'rank', 'avg', 'n', 'comments', 'reads', 'result'])
+            w.writerow(['date', 'batch', 'story', 'title', 'genre', 'theme', 'rank', 'avg', 'n', 'comments', 'reads', 'result', 'likes', 'seen', 'hearts'])
         for i, s in enumerate(order, 1):
             x = st.get(sid(s)) or {}
             w.writerow([today.isoformat(), s.get('w', ''), sid(s), s['t'], s['s'], s.get('th', ''), i, x.get('avg', ''),
-                        x.get('n', 0), x.get('c', 0), x.get('reads', 0), 'keep' if s in keep else 'retire'])
+                        x.get('n', 0), x.get('c', 0), x.get('reads', 0), 'keep' if s in keep else 'retire',
+                        x.get('likes', ''), x.get('seen', ''), x.get('hearts', '')])
     for s in batch:
         x = st.get(sid(s)) or {}
-        s['fin'] = {'avg': x.get('avg'), 'n': x.get('n', 0), 'c': x.get('c', 0), 'reads': x.get('reads', 0), 'date': today.isoformat()}
+        s['fin'] = {'avg': x.get('avg'), 'n': x.get('n', 0), 'c': x.get('c', 0), 'reads': x.get('reads', 0),
+                    'likes': x.get('likes'), 'seen': x.get('seen'), 'hearts': x.get('hearts'), 'date': today.isoformat()}
     for s in keep:
         s['st'] = 'lib'
     retired = json.load(open(RETIRED, encoding='utf-8')) if os.path.exists(RETIRED) else []

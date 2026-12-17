@@ -280,6 +280,7 @@ const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 st.inst=st.inst||{};if(app&&!st.inst.app){st.inst.app=Date.now();save()}
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const iosApp=/CriOS|EdgiOS|FxiOS/.test(navigator.userAgent);
 const inapp=/Line\/|Instagram|FBAN|FBAV|MicroMessenger|KAKAOTALK/i.test(navigator.userAgent);
 let ev=null,shown=0;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
@@ -293,7 +294,7 @@ function show(){if(shown||app||st.inst.done||Date.now()-(st.inst.later||0)<7*864
   const top=`<div class="hd"><img src="icons/icon-192.png" alt=""><div><h2 id="insth">Put Easy Reading on your home screen</h2><p>Open it with one tap, like an app. New stories every Monday.</p></div></div>`;
   let body;
   if(ios&&inapp)body=`<ol><li style="grid-column:1/-1"><b>First</b>This app cannot do it. Open this page in <strong>Safari</strong>, then come back here.</li></ol><div class="row"><button class="yes" data-i="later">OK</button></div>`;
-  else if(ios)body=`<ol><li><b>Step 1</b><div class="pic">${SHARE}</div>Tap <strong>Share</strong>.<br><small>(No Share button? Tap <strong>•••</strong> first.)</small></li><li><b>Step 2</b><div class="pic"><span class="mi">Add to Home Screen ${PLUS}</span></div>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li></ol><div class="row"><button data-i="later">Later</button><button class="yes" data-i="ok">Done</button></div>`;
+  else if(ios)body=`<ol><li><b>Step 1</b><div class="pic">${SHARE}</div>${iosApp?'Tap <strong>Share</strong> at the top, next to the address.<br><small>(Or tap <strong>•••</strong>, scroll down, and tap <strong>Share</strong>.)</small>':'Tap <strong>Share</strong>.<br><small>(No Share button? Tap <strong>•••</strong> first.)</small>'}</li><li><b>Step 2</b><div class="pic"><span class="mi">Add to Home Screen ${PLUS}</span></div>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li></ol><div class="row"><button data-i="later">Later</button><button class="yes" data-i="ok">Done</button></div>`;
   else body=`<div class="row"><button data-i="later">Later</button><button class="yes" data-i="add">Add</button></div>`;
   I.innerHTML=`<div>${top}${body}</div>`;I.hidden=false;
   I.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const w=b.dataset.i;

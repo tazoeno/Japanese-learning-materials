@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""毎週の入れかえ。今週の新作10話のうち、星の上位5話を書庫（Library）へ移し、下位5話を退場させる。
+"""毎週の入れかえ。本棚はいつも25話。新作も前からある話も一緒に「見た人のうち気に入った人の割合」で並べ、
+十分に見られた話の下から最大5話を退場させる。空いた数だけ新作を足す。
 
   python3 tools/rotate.py            # 条件を満たせば入れかえる
   python3 tools/rotate.py --dry-run  # 結果を表示するだけ
@@ -7,8 +8,8 @@
   python3 tools/rotate.py --catalog  # これまでの話（退場したものも）の一覧。新作のテーマ選びに使う（星は出さない）
   python3 tools/rotate.py --catalog --scores  # 同じ一覧に星と状態もつける（人が見る用。新作づくりには使わない）
 
-最後の行に JSON を出す: {"rotated": bool, "need_new": bool, "reason": "..."}
-need_new が true のときだけ、新作10話を作る。
+最後の行に JSON を出す: {"rotated": bool, "need_new": bool, "need_count": 数, "reason": "..."}
+need_new が true のときだけ、need_count の数だけ新作を作る。
 """
 import json, re, os, sys, csv, datetime, urllib.request
 
@@ -20,8 +21,10 @@ RETIRED = os.path.join(ARCH, 'retired.json')
 LOG = os.path.join(ARCH, 'rotation-log.csv')
 
 MIN_DAYS = 6       # 新作を出してから最低6日
-MIN_VOTES = 10     # 今週の10話の星の合計が10票未満なら、もう1週間ようすを見る
-KEEP = 5
+MIN_VOTES = 10     # 今週の新作の星の合計が10票未満なら、もう1週間ようすを見る
+SHELF = 25         # 本棚の数。新作も前からある話も一緒に比べ、毎週いつもこの数に戻す
+SWAP = 5           # 1回に入れかえる数
+MIN_SEEN = 5       # 見た人がこれより少ない話は、まだ落とさない
 PRIOR_MEAN, PRIOR_N = 3, 2   # ページの並べかえと同じ式
 LIKE_PRIOR = (1, 3)          # 見た人が少ない話は、割合を 1/3 に寄せる
 
@@ -106,7 +109,7 @@ def main():
     batch = [s for s in data['S'] if s.get('st') == 'new']
     today = datetime.date.today()
     if not batch:
-        print(json.dumps({'rotated': False, 'need_new': True, 'reason': '今週の新作がないので作る'}, ensure_ascii=False))
+        print(json.dumps({'rotated': False, 'need_new': True, 'need_count': SWAP, 'reason': '今週の新作がないので作る'}, ensure_ascii=False))
         return
     try:
         st = stats()
@@ -127,14 +130,21 @@ def main():
     if not force and votes < MIN_VOTES:
         print(json.dumps({'rotated': False, 'need_new': False, 'reason': f'評価が{votes}人で、{MIN_VOTES}人に足りない。もう1週間このまま'}, ensure_ascii=False))
         return
-    order = sorted(batch, key=lambda s: (score(st.get(sid(s)) or {}), votes_of(st.get(sid(s)) or {}),
-                                         int((st.get(sid(s)) or {}).get('reads') or 0)), reverse=True)
-    keep, drop = order[:KEEP], order[KEEP:]
+    shelf = [s for s in data['S'] if s['g'] == 'k']
+    get = lambda s: st.get(sid(s)) or {}
+    order = sorted(shelf, key=lambda s: (score(get(s)), votes_of(get(s)), int(get(s).get('reads') or 0)), reverse=True)
+    # 十分に見られた話どうしで比べ、下から落とす。比べられる話が少ないうちは、その3分の1までにする
+    # （そうしないと、よく読まれた人気の話から先に落ちてしまう）
+    judged = [s for s in order if votes_of(get(s)) >= MIN_SEEN]
+    n_drop = min(max(0, len(shelf) - (SHELF - SWAP)), len(judged) // 3)
+    drop = judged[len(judged) - n_drop:]
+    keep = [s for s in order if s not in drop]
+    need = max(0, SHELF - len(keep))
     for i, s in enumerate(order, 1):
         x = st.get(sid(s)) or {}
-        print(f"{i:2}. {'残す' if s in keep else '退場'}  {s['t']}（{s['s']}）♡{x.get('likes', '-')}/{x.get('seen', '-')}人 ★{x.get('avg', '-')} {x.get('n', 0)}票 コメント{x.get('c', 0)} 読了{x.get('reads', 0)}")
+        print(f"{i:2}. {'残す' if s in keep else '退場'}{'' if s in judged else '（まだ比べない）'}  {s['t']}（{s['s']}）♡{x.get('likes', '-')}/{x.get('seen', '-')}人 ★{x.get('avg', '-')} {x.get('n', 0)}票 コメント{x.get('c', 0)} 読了{x.get('reads', 0)}")
     if dry:
-        print(json.dumps({'rotated': False, 'need_new': False, 'reason': 'dry-run'}, ensure_ascii=False))
+        print(json.dumps({'rotated': False, 'need_new': False, 'need_count': need, 'reason': 'dry-run'}, ensure_ascii=False))
         return
     os.makedirs(ARCH, exist_ok=True)
     new_log = not os.path.exists(LOG)
@@ -147,18 +157,18 @@ def main():
             w.writerow([today.isoformat(), s.get('w', ''), sid(s), s['t'], s['s'], s.get('th', ''), i, x.get('avg', ''),
                         x.get('n', 0), x.get('c', 0), x.get('reads', 0), 'keep' if s in keep else 'retire',
                         x.get('likes', ''), x.get('seen', ''), x.get('hearts', '')])
-    for s in batch:
+    for s in batch + [d for d in drop if d not in batch]:
         x = st.get(sid(s)) or {}
         s['fin'] = {'avg': x.get('avg'), 'n': x.get('n', 0), 'c': x.get('c', 0), 'reads': x.get('reads', 0),
                     'likes': x.get('likes'), 'seen': x.get('seen'), 'hearts': x.get('hearts'), 'date': today.isoformat()}
-    for s in keep:
+    for s in batch:
         s['st'] = 'lib'
     retired = json.load(open(RETIRED, encoding='utf-8')) if os.path.exists(RETIRED) else []
     retired += drop
     json.dump(retired, open(RETIRED, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     data['S'] = [s for s in data['S'] if s not in drop]
     json.dump(data, open(DATA, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    print(json.dumps({'rotated': True, 'need_new': True, 'reason': f'{len(keep)}話を書庫へ、{len(drop)}話を退場'}, ensure_ascii=False))
+    print(json.dumps({'rotated': True, 'need_new': need > 0, 'need_count': need, 'reason': f'{len(drop)}話が退場、{len(keep)}話が残る。新作は{need}話'}, ensure_ascii=False))
 
 
 if __name__ == '__main__':

@@ -190,11 +190,23 @@ function posts(s){const o=[];let cur=[],n=0;for(const p of s.p){cur.push(p);n+=l
 function pics(s,P){const k=id(s),m={};if(IMGS.has(k))m[0]=k;const ex=[];for(let j=2;IMGS.has(`${k}-${j}`);j++)ex.push(`${k}-${j}`);
   ex.forEach((x,i)=>{let at=Math.round((i+1)*P/(ex.length+1));while(m[at]&&at<P-1)at++;if(!m[at])m[at]=x});return m}
 
-// 並び：まだ読んでいない新作 → まだ読んでいない書庫 → 読んだ話。同じ組の中は人気順（ハートと星）に少しだけランダム
-const pop=k=>{const a=SS[k]||{};if(+a.seen)return(+a.likes+1)/(+a.seen+3);const n=+a.n||0;return(((+a.avg||0)*n+6)/(n+2)-1)/6};
+// 並び：まだ読んでいない話を「新作・人気・新作・人気・まだ見た人が少ない話」の順にくり返す。読んだ話はその後ろに人気順
+// 新作どうしは人ごとにちがう順（上にある話だけにハートが集まらないように）。人気は「見た人のうち、ハートを付けた人の割合」
+// 見た人が少ないうちは低めに出る（1人中1人より、31人中12人を上にする）
+const pop=k=>{const a=SS[k]||{};return(+a.likes||0)/((+a.seen||0)+8)};
+const RK={};const rk=k=>RK[k]??=Math.random();
 let D,Q=[],qi=0;
-function order(){const S=D.S.filter(s=>s.g==='k'),g=s=>st.done[id(s)]?2:s.st==='new'?0:1;
-  return S.map(s=>[s,g(s),pop(id(s))+Math.random()*.08]).sort((a,b)=>a[1]-b[1]||b[2]-a[2]).map(x=>x[0])}
+function order(skip=new Set()){const S=D.S.filter(s=>s.g==='k'&&!skip.has(id(s))),byPop=(a,b)=>pop(id(b))-pop(id(a))||rk(id(a))-rk(id(b)),sn=s=>+(SS[id(s)]||{}).seen||0;
+  const un=S.filter(s=>!st.done[id(s)]),read=S.filter(s=>st.done[id(s)]).sort(byPop);
+  const N=un.filter(s=>s.st==='new').sort((a,b)=>rk(id(a))-rk(id(b))),L=un.filter(s=>s.st!=='new').sort(byPop),o=[];
+  while(N.length||L.length)for(const c of 'npnpf'){
+    if(c==='n'&&N.length)o.push(N.shift());
+    else if(c==='f'&&L.length){let m=0;L.forEach((s,i)=>{if(sn(s)<sn(L[m]))m=i});o.push(L.splice(m,1)[0])}
+    else if(L.length)o.push(L.shift());
+    else if(N.length)o.push(N.shift())}
+  return o.concat(read)}
+// 新しい集計が届いたら、まだ画面に出していない話だけを並べ直す
+function reorder(){if(!Q.length||qi>=Q.length)return;const head=Q.slice(0,qi);Q=head.concat(order(new Set(head.map(id))))}
 
 function stories(){const N=D.S.filter(s=>s.g==='k'&&s.st==='new').sort((a,b)=>(!!st.done[id(a)])-(!!st.done[id(b)]));
   if(!N.length)return'';
@@ -236,10 +248,12 @@ const timers={};
 const postIO=new IntersectionObserver(es=>{for(const e of es){const b=e.target,k=b.dataset.k;
   if(e.isIntersecting){if(!info[k])seen(b,0);timers[k]=setTimeout(()=>{info[k].on=1;const i=+b.dataset.i;V.cards.add(k+':'+i);V.stories.add(k);V.ex=k;V.ec=i;view(k,info[k].max)},1500)}else clearTimeout(timers[k])}},{threshold:.35});
 
-function more(){if(!Q.length)return;
+// 人気の集計が一度も届いていない人には、1枚目（新作）だけ先に出し、集計を最大2.5秒待ってから続きを出す
+let ready=!live||Object.keys(SS).length>0;const go2=()=>{if(ready)return;ready=true;more();more()};setTimeout(go2,2500);
+function more(){if(!Q.length||(!ready&&qi>=1))return;
   if(qi>=Q.length){qi=0;Q=order();const d=document.createElement('div');d.className='sep';d.innerHTML='<b>You have seen every story.</b>Here they come again. New stories arrive every Monday.';$('#more').before(d)}
   const box=render(Q[qi++]);$('#more').before(box);postIO.observe(box)}
-const moreIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){more();more()}},{rootMargin:'1400px 0px'});
+const moreIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){more();more()}},{rootMargin:'900px 0px'});
 
 let warned=0;
 function heart(box,force){const k=box.dataset.k,i=+box.dataset.i,a=new Set(st.hearts[k]||[]);if(force&&a.has(i))return big(box);
@@ -269,7 +283,7 @@ document.documentElement.style.setProperty('--fs',Math.max(18,(st.fs||20)+1)+'px
 
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;Q=order();feed.innerHTML=stories()+'<div id="more"></div>';moreIO.observe($('#more'));more();more();
   if(RV&&!(st.consent&&st.consent.v===RV))setTimeout(askConsent,1500);
-  if(live)api('stats',{}).then(a=>{const o={};for(const x of a)o[x.story]=x;SS=o;try{localStorage.setItem('minato1s',JSON.stringify(SS))}catch(e){}
+  if(live)api('stats',{}).then(a=>{const o={};for(const x of a)o[x.story]=x;SS=o;try{localStorage.setItem('minato1s',JSON.stringify(SS))}catch(e){}reorder();go2();
     document.querySelectorAll('.post').forEach(b=>{const k=b.dataset.k,hc=b.querySelector('.hc'),mine=(st.hearts[k]||[]).length,tot=Math.max(hcount(k),mine);hc.dataset.hc=tot-mine;hc.textContent=tot?`♥ ${tot}`:'Be the first to ♥'})}).catch(()=>{})})
   .catch(()=>{feed.innerHTML='<p class="load">Could not load the stories. Please open this page again.</p>'});
 // ── アプリとして追加する案内 ──

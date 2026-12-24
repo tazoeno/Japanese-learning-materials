@@ -20,8 +20,3 @@ csv.writer(open('classification.csv','w',encoding='utf-8-sig',newline='')).write
 c=collections.Counter(x[3] for x in rows);print({T[k]:v for k,v in c.most_common()},sum(c.values()))
 print('同じ筋',len(inv),{k:(len(v),len({a for a,_ in v})) for k,v in P.items()})
 print('回ごとの重なり',collections.Counter(a for a,_ in inv))
-# 判定用：各回2話を乱数で選び、番号を伏せて並べる（乱数の種 20261224）
-random.seed(20261224);pick=[(r,n) for r in C for n in random.sample(range(1,11),2)];random.shuffle(pick)
-json.dump({i+1:p for i,p in enumerate(pick)},open('key.json','w'))
-open('自然さの判定.md','w').write('# 自然さの判定（10話）\n\n話ごとに「日本語が不自然」「話の筋が不自然」に当てはまるかを見てください。\n\n'+'\n\n---\n\n'.join(f'## {i+1}　{S[p][0]}\n\n'+S[p][1].replace('\n','  \n') for i,p in enumerate(pick))+'\n')
-print(pick)

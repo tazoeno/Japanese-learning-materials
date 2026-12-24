@@ -196,10 +196,10 @@ function pics(s,P){const k=id(s),m={};if(IMGS.has(k))m[0]=k;const ex=[];for(let 
 const pop=k=>{const a=SS[k]||{};return(+a.likes||0)/((+a.seen||0)+8)};
 const RK={};const rk=k=>RK[k]??=Math.random();
 let D,Q=[],qi=0;
-function order(skip=new Set()){const S=D.S.filter(s=>s.g==='k'&&!skip.has(id(s))),byPop=(a,b)=>pop(id(b))-pop(id(a))||rk(id(a))-rk(id(b)),sn=s=>+(SS[id(s)]||{}).seen||0;
+function order(skip=new Set()){const at=skip.size%5,pat='npnpf'.slice(at)+'npnpf'.slice(0,at);const S=D.S.filter(s=>s.g==='k'&&!skip.has(id(s))),byPop=(a,b)=>pop(id(b))-pop(id(a))||rk(id(a))-rk(id(b)),sn=s=>+(SS[id(s)]||{}).seen||0;
   const un=S.filter(s=>!st.done[id(s)]),read=S.filter(s=>st.done[id(s)]).sort(byPop);
   const N=un.filter(s=>s.st==='new').sort((a,b)=>rk(id(a))-rk(id(b))),L=un.filter(s=>s.st!=='new').sort(byPop),o=[];
-  while(N.length||L.length)for(const c of 'npnpf'){
+  while(N.length||L.length)for(const c of pat){
     if(c==='n'&&N.length)o.push(N.shift());
     else if(c==='f'&&L.length){let m=0;L.forEach((s,i)=>{if(sn(s)<sn(L[m]))m=i});o.push(L.splice(m,1)[0])}
     else if(L.length)o.push(L.shift());
